@@ -234,6 +234,23 @@ set s [$sess SaveDesign $design]   ;# OK=1
 - **位号差异（PS15 实测）**：首个 child occurrence 的 `GetReference` / `GetPathName` = `R701`，但 `GetRefPathName` = `R751`；其 `$oc GetPartInst $st` 得到 id=649992 的 `DboPartInst`，`GetReference`/`GetReferenceDesignator` = `R751`、`GetPartValue` = `10`。而 `$page NewPartInstsIter` 的第一个 partinst 是另一个（id=650852，R754，Value=470k）。
   → **不要假设 occurrence 的 Reference 与 PartInst 的 Reference 相同**，要按需选源。
 
+## 14. `DboPartInst` 引脚 / 内容 / 标志 getter（2026-12-17，PS15 页面迭代器首件）
+
+| 调用 | 结果 |
+| --- | --- |
+| `$pi GetPinCount $st` | `2` |
+| `$pi GetPin 0 $st` | `DboPortInst*`（类型 16 `PORT_INSTANCE_SCALAR`）；`GetPinName`=`A`、`GetPinNumber`=`1` |
+| `$pi NewPinsIter $st` → `NextPin $st` | `DboPartInstPinsIter`；共 2 个引脚 |
+| `$pi GetPinByPinName [mk "A"] $st` | `DboPortInst*`（**要 CString**；纯字符串 → `TypeError ... argument 2 of type 'CString &'`） |
+| `$pi GetPinByPinNumber [mk "1"] $st` / `FindPinByPinName [mk "A"] $st` | 都返回 `DboPortInst*`（同样要 CString） |
+| `$pi CountPinsWithName [mk "A"]` | `1`（int；纯字符串同报 CString TypeError） |
+| `$pi GetDefiningPart $st` | `DboLibPart*` |
+| `$pi GetContents $st` | `NULL` |
+| `$pi GetContentsViewType $st` | `5` |
+| `$pi GetContentsLibName $out` / `GetContentsViewName $out` | 空串（返回 DboState） |
+| 标志位（都带 `$st`） | `IsPrimitive`=1、`GetIsPrimitive`=1、`IsNetlistIgnore`=0、`IsPSpiceOnly`=0、`GetPinNamesAreVisible`=0、`GetPinNumbersAreVisible`=0、`GetPowerPinsAreVisible`=0、`GetPinNamesAreRotated`=1 |
+
+
 
 
 
