@@ -242,6 +242,29 @@ $net  NewNetAliasesIter $st                ;# DGND 0
 - **跨页 offpage 验证（LVDS_CLKP1，2026-12-16）**：JSON 索引里 3 页（`FPGA_Top`/`Clock`/`U400_5vfx30tff665A`）与对象级一致；`$net NewPortsIter $st` → `NextPort` 给**层级端口**（只有 U400 页有 1 个 `LVDS_CLKP1`）；`NewPortInstsIter` 同时含普通器件引脚与**层级块引脚**（`FPGA.`，`GetPinNumber` 为空）。
 - **Capture 版本串**：`[DboTclUtils_sSetInterpAndGetPkgVersion [DboTclUtils_GetTclInterpreter]]` → `17.4.2019033 (4064022)`（返回纯 Tcl 字符串）。`EvalTCLCommand` 第 2 参是 `char*&`、`CreateJSONForProperties` 第 1 参是 `map<string,int>`，两者在 Tcl 侧都不可调；`ConvertDBObjectToSWIGId` 写回的是指针串不是数字 id。
 
+### 4.9 属性枚举 / 会话设计（2026-12-16 实测）
+
+```tcl
+set st [DboState]
+set it [$obj NewEffectivePropsIter $st]
+set nm [DboTclHelper_sMakeCString]; set vl [DboTclHelper_sMakeCString]
+set ty [DboTclHelper_sMakeDboValueType]; set ed [DboTclHelper_sMakeInt 0]
+set rc [$it NextEffectiveProp $nm $vl $ty $ed]
+while {[$rc OK] == 1} {
+    set name  [DboTclHelper_sGetConstCharPtr $nm]
+    set value [DboTclHelper_sGetConstCharPtr $vl]
+    set editable [DboTclHelper_sGetInt $ed]
+    set rc [$it NextEffectiveProp $nm $vl $ty $ed]
+}
+delete_DboEffectivePropsIter $it
+
+$sess GetActiveDesign          ;# 打开设计前 NULL，$sess GetDesign 之后为 design
+$sess NewDesignsIter $st       ;# DboSessionDesignsIter -> NextDesign $st -> delete_DboSessionDesignsIter
+$sess GetDesignDataVersion     ;# 实测 4
+```
+
+- PS15 上属性数：PartInst **51**（PCB Footprint/Part_Number/Description/Reference/Name…）、Net **2**（Net Name、ID）、Design **31**（Name/Root View/Default * Font…）、Page **31**（Name、Page Number、Size、**X/Y-Coordinate Size=16500/11700**、border、Color…）。官方同款写法在 `capCommServerMethods.tcl::GetEffectiveProps`。
+
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
 ```tcl
