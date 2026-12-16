@@ -261,6 +261,20 @@ set s [$sess SaveDesign $design]   ;# OK=1
 | `$pi GetBoundingBox`（**无参**） | `CRect*`（传 `$st` → `Wrong # args ... argument 2`）；`DboTclHelper_sGetCRectTopLeft/BottomRight` 返回 `CPoint*`（TL x=975 等） |
 | `$pi GetBBox $st` | 不存在（`Invalid method`） |
 
+## 16. `DboLibPart`（GetDefiningPart 返回）与 `DboState.GetExtendedText`（2026-12-17）
+
+`$pi GetDefiningPart $st` → `DboLibPart*`（object type **24** = `LIBRARY_PART`）：
+
+| 调用 | 结果（PS15 R754 之类 0603 电阻的 library part） |
+| --- | --- |
+| `$lp GetName $outCString` | `RES_H.Normal`（返回 DboState；传 `$st` → `TypeError ... argument 2`） |
+| `$lp GetReference $out` | `R` |
+| `$lp GetReferenceDesignator $out` | `R?` |
+| `$lp GetPartValue $out` | 空串 |
+
+`DboState.GetExtendedText`（零参）：返回 `CString*`（要 `sGetConstCharPtr` 读），实测（即使 `SaveDesign` 成功 OK=1）文本也是**空串**——错误详情还是看 `$s Message $out` + `Code`/`Severity`。
+
+
 
 
 
