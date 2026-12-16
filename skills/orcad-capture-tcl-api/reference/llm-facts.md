@@ -289,6 +289,7 @@ DboDBQuery_sGetAllPartsOfDesign    $design  ;# -> {"PARTS":[{canonical:"RefDes"}
 - `DboWire_NewName $w $nameC $CPoint $LOGFONT $rotation $color`（self + 5 参，14 参 LOGFONT 用 `sMakeLOGFONT`）→ DboState；headless 实测失败 **Code=1071、`ERROR(ORDBDLL-1071): There must be a visible source for the net name.`**（原点/线中点都试过，wire 的 GetNetName 不变、aliases=0）→ headless 不能给网络命名；Capture 内用宿主 `PlaceNetAlias`。
 - `DboWire_NewJunction $w $CPoint` → DboState（未验证 OK）。
 - `DboPage_NewWireScalar` / `DboSchematic_NewPage` 等均 overloaded 且官方调用数 0：试过 `(page, CPoint*, CPoint*)`、`(page, CPoint*, CPoint*, DboState)`、`(page, int×4)`、`(page, int×4, DboState)`、`(page)`、`(page, CP, CP, int)` 与 `(sch)`/`(sch, str)`/`(sch, CString)`/`(sch, str, DboState)` 全部 `No matching function` → Tcl 侧无可调用签名；headless 建线/建页用不了，Capture 内走宿主命令或 GUI。
+- **几何点/区域查询（可用，2026-12-17）**：`$page NewWiresAtPointIter $CPoint $st` → `NextWire $st`；`NewWiresInAreaIter $CRect $st`（`sMakeCRect 0 0 3000 3000`）→ `NextWire`；`NewObjectsAtPointIter $CPoint $st` → `NextObject`；`NewConnectivityObjectsAtPointIter` 同。PS15 点 (1010,570) 返回 1 wire + 2 objects（类型 20=`WIRE_SCALAR`、16=`PORT_INSTANCE_SCALAR`）。迭代器 `delete_DboWiresAtPointIter` / `delete_DboWiresInAreaIter` / `delete_DboPageObjectsAtPointIter` / `delete_DboConnectivityObjectsAtPointIter`。
 
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
