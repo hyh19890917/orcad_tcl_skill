@@ -164,7 +164,27 @@ set s [$sess SaveDesign $design]   ;# OK=1
 
 - **`DboConnection` 是裸指针**：`$page GetConnection $cp` 拿到的 `_xxx_p_DboConnection` 直接当命令调用会报 `invalid command name "_..._p_DboConnection"`（`$conn GetObjectType` 同样）→ Tcl 侧拿不到它的方法，仅可用于判存在。
 - **`$page GetPartInst [mk "INS649982"] $st`**：名称重载用的是 **内部 partinst 名（`INS…`）**，不是位号：`INS649982` 返回 DboPartInst；`INS650852`、`R754` 返回 NULL。`GetPartInstFromSch` 对同一名字行为一致。
-- **`$d GetNetOccurrenceByRef [mk "N649924"] "/" 0 $st`**：第 2 参必须 `CString`（纯字符串报 `TypeError ... argument 2 of type 'CString const &'`）；分隔符 "/"、bPhysical 0/1 都可；返回 `DboNetOccurrence`，其 `GetNetName $out` 返回 `N649924`。传 canonical 路径 `@x.ps15(sch_1):n649924` 返回 NULL（不是 path 语法）。
+- **`$d GetNetOccurrenceByRef [mk "N649924"] "/" 0 $st`**：第 2 参必须 `CString`（纯字符串报 `TypeError ... argument 2 of type 'CString const &'`）；分隔符 "/"、bPhysical 0/1 都可；返回 `DboNetOccurrence`，其 `GetNetName $out` 返回 `N649924`。传 canonical 路径 `@x.ps15(sch_1):n649924` 返回 NULL（不是 path 语法）；HSD_FPGA 上用平网名 `DDR3.RAS` 也能拿到对象（GetPathName=`DDR3.RAS`）。
+
+## 12. `DboNetOccurrence` 对象方法（2026-12-17）
+
+从 `GetNetOccurrenceByRef` 拿到的对象（PS15 `N649924` / HSD `DDR3.RAS`）实测：
+
+| 调用 | 结果 |
+| --- | --- |
+| `$no GetPathName` / `$no GetRefPathName` | 返回**纯 Tcl 字符串**（`N649924` / `DDR3.RAS`）；同名重载 `GetRefPathName $outCString` 也接受（返回 DboState、出参同值） |
+| `$no GetIdPathName` | `0/135`（PS15）/ `0/142066`（HSD） |
+| `$no GetDepth $st` | `1` |
+| `$no GetSchematicNetId $st` | `9935652`（int） |
+| `$no GetFlatNet $st` | `DboFlatNet*` |
+| `$no GetNet $st` | `DboSchematicNet*` |
+| `$no GetCanonicalName 0` | `@X.PS15(sch_1):N649924`（混合大小写） |
+| `$no GetCanonicalName 1` | `@x.ps15(sch_1):n649924`（全小写，**与 `DboDBQuery_sGetAllFlatNetsOfDesign` 的 canonical key 完全一致**） |
+
+- `GetDepth` / `GetSchematicNetId` / `GetFlatNet` / `GetNet` 都**要带 `$st`**（不带报 `Wrong number of arguments ... argument 2`）；
+- `GetCanonicalName` 是带 bool 的 overload（0/1 改变大小写），不带参数会 `No matching`；
+- 方法全集（从 invalid method 报错里抄到）：`GetObjectType`(67) / `GetSchematic` / `GetPathName` / `GetRefPathName` / `GetNetName` / `GetNet` / `GetDeletedNet` / `GetFlatNet` / `GetCanonicalName` / `GetSchematicNetId` / `GetInstance` / `NewEffectivePropsIter` / `GetEffectivePropStringValue` / `GetIdPathName` / `GetDepth` / `GetBackannotation` 等。
+
 
 
 
