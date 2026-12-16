@@ -185,6 +185,29 @@ set s [$sess SaveDesign $design]   ;# OK=1
 - `GetCanonicalName` 是带 bool 的 overload（0/1 改变大小写），不带参数会 `No matching`；
 - 方法全集（从 invalid method 报错里抄到）：`GetObjectType`(67) / `GetSchematic` / `GetPathName` / `GetRefPathName` / `GetNetName` / `GetNet` / `GetDeletedNet` / `GetFlatNet` / `GetCanonicalName` / `GetSchematicNetId` / `GetInstance` / `NewEffectivePropsIter` / `GetEffectivePropStringValue` / `GetIdPathName` / `GetDepth` / `GetBackannotation` 等。
 
+**`DboNetOccurrence` 其余方法（2026-12-17 追加）**
+
+| 调用 | 结果 |
+| --- | --- |
+| `$no GetSchematic $st` | `DboSchematic*` |
+| `$no GetInstance $st` | `DboBaseObject*`，`GetObjectType`=**72**（`SCHEMATIC_NET_SCALAR`） |
+| `$no GetDeletedNet $st` | `NULL` |
+| `$no NewEffectivePropsIter $st` | 4 个属性：`Line Width=Default`、`Color=Default`、`Name=N649924`、`Line Style=Default` |
+| `$no GetEffectivePropStringValue [mk "Net Name"] $out` | `N649924`（返回 DboState） |
+
+## 13. `DboInstOccurrence` 额外访问器（2026-12-17）
+
+`oc = DboOccurrenceToDboInstOccurrence` 从 root 子 occurrence 取得（PS15 第一页首个，R701）：
+
+| 调用 | 结果 |
+| --- | --- |
+| `$oc GetPathName $out` | `R701`（**必须带 CString 出参**；无参调用 → `No matching function`） |
+| `$oc GetRefPathName $out` | `R751`（注：与 `GetPathName` 在这条 occurrence 上不同） |
+| `$oc GetDepth $st` | `1` |
+| `$oc GetInstance $st` | `DboBaseObject*`，`GetObjectType`=**13**（`PLACED_INSTANCE`） |
+| `$oc GetReference` / `GetReferenceDesignator` / `GetPathName $out` | 都是 `R701`（前两个来自 §5） |
+
+
 
 
 
