@@ -89,3 +89,42 @@ set s [$sess SaveDesign $design]   ;# OK=1
 - 同样地，`$pi SetEffectivePropStringValue "Value" CHANGED_999` + `SaveDesign`（OK=1、文件 201728→202240 字节、在文件字节里能搜到 `CHANGED_999`）后，**重新打开设计读 `GetEffectivePropStringValue "Value"` 仍是旧值 `470k`**（遍历全部 31 个 partinst 也找不到 CHANGED_999）；
 - 结论：**headless 下 `SaveDesign` 虽然返回 OK 且文件确实被写，但重新打开 `GetDesign` 不能看到本会话里的属性/页面尺寸改动**（能力未定/回读不可靠）。要验证保存结果，请在 Capture GUI 里重新打开，或不要依赖 headless 的保存回读。
 
+## 7. 页面计数/属性 getter 批量实测 + Schematic 级迭代器（2026-12-17）
+
+### 7.1 `DboPage` getter 一览（PS15 PAGE1，参数形式已逐个确认）
+
+| 调用 | 值/行为 |
+| --- | --- |
+| `$page GetPageNumber $st` | `2`（注意不是 1） |
+| `$page GetBusEntryCount $st` | `0` |
+| `$page GetCommentGraphicCount $st` | `4` |
+| `$page GetGlobalCount $st` | `18` |
+| `$page GetOffPageConnectorCount $st` | `0` |
+| `$page GetPortCount $st` | `6` |
+| `$page GetWireCount $st` | `158` |
+| `$page GetBorderDisplayed/Printed $st` | 1 / 1 |
+| `$page GetGridRefDisplayed/Printed $st` | 1 / 1 |
+| `$page GetTitleBlockDisplayed/Printed $st` | 1 / 1 |
+| `$page GetANSIGridRefs $st` | `1` |
+| `$page GetLabelColor $st` | `48` |
+| `$page GetPartInstCount`（带 `$st` 也可） | `31` |
+| `$page GetDocUnits` | 零参，返回 `_…_p_CSize`（带 `$st` → `No matching function`） |
+| `$page GetWiresList` | 返回 `_…_p_DboPtrArray` —— **裸指针，无 Tcl 访问器**，读不了 |
+| `$page GetTransactionCount` | 零参（带 `$st` → `Wrong # args ... argument 2`） |
+| `$page GetLabelFont $lf` | 出参 LOGFONT*（`sMakeLOGFONT`），返回 DboState |
+
+### 7.2 `DboSchematic` 级迭代器（HSD_FPGA 的 `Top` 原理图实测）
+
+| 调用 | 实测 |
+| --- | --- |
+| `$sch GetName $out` | `Top`（要 CString 出参，直接 `GetName` 无参会报 `Wrong number of arguments ... argument 2`） |
+| `$sch GetPageCount $st` | `1` |
+| `$sch NewInstsIter $st` → `NextInst $st` | 返回 `DboSchematicInstsIter`；前 5 个实例类型都是 **12**（`DRAWN_INSTANCE`） |
+| `$sch NewGlobalsIter $st` → `NextGlobal $st` | 12 个 |
+| `$sch NewOffPageConnectorsIter $st` → `NextOffPageConnector $st` | 要带 `$st`（只传 sch → `No matching function`）；该原理图 0 个（顶层没有 offpage） |
+| `$sch NewPortsIter $st` → `NextPort $st` | 要带 `$st`；0 个 |
+| `$sch NewChangedPagesIter $st` → `NextPage $st` | 1 个（刚打开时也会列出 1 个，语义未深究） |
+
+对应迭代器释放命令：`delete_DboSchematicInstsIter` / `delete_DboSchematicGlobalsIter` / `delete_DboSchematicOffPageConnectorsIter` / `delete_DboSchematicPortsIter` / `delete_DboSchematicChangedPagesIter`。
+
+
