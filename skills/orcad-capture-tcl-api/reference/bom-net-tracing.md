@@ -184,6 +184,22 @@ for {set fn [$fit NextFlatNet $st]} {$fn ne "NULL"} {set fn [$fit NextFlatNet $s
 - `$design GetFlatNetfrmId 80` 返回 `NULL`；`$design GetFlatNetNamefrmId 80` 返回一个 `CString*` 但读出来是空串。
 - 所以找 flat net 只能 `NewFlatNetsIter` 全量遍历（先 `IsFlatDesign $st` 点火）。
 
+## 2.6 跨页案例验证：`LVDS_CLKP1`（HSD_FPGA，2026-12-16）
+
+`GetDesignFlatNetNameInJSON` 索引里 `LVDS_CLKP1` 出现在 3 页：`FPGA1/FPGA_Top`(1 wire)、`FPGA1/Clock`(3)、`FPGA1/FPGA/U400_5vfx30tff665A`(1)。逐页用对象 API 复核：
+
+| 页 | `NewPortInstsIter` | `NewOffPageConnectorsIter $st $::IterDefs_ALL` | `NewPortsIter` |
+| --- | --- | --- | --- |
+| `U400_5vfx30tff665A` | 1 个：`U801.R15` | 0 | **1 个：`LVDS_CLKP1`**（层级端口符号） |
+| `FPGA_Top` | 1 个：`FPGA.`（层级块引脚，PinNumber 为空） | 1 个：`LVDS_CLKP1` | 0 |
+| `Clock` | 2 个：`R814.2`、`R807.2` | 1 个：`LVDS_CLKP1` | 0 |
+
+结论：
+
+- `$net NewPortsIter $st` → `NextPort` → `GetName` 给的是**层级端口（port）**，只存在于有端口符号的那页（U400 页）；
+- `NewPortInstsIter` 的集合**同时包含普通器件引脚和层级块引脚**（`FPGA.` 这种 PinNumber 为空）——遍历时不能假设 `GetPinNumber` 非空；
+- JSON 的 `FlatNetName` 聚合（3 页）与对象级 offpage / port 证据**完全吻合**，路 A 可当跨页连通图用。
+
 ## 3. 配方：跨页网络追踪两条路
 
 **路 A（推荐，稳）— JSON 路由**

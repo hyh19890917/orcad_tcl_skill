@@ -276,3 +276,15 @@ PS15 上输出 9,539 字节，结构：
 | `std::string`（`GetBOMJSON` 的 `pInputJSON`） | **纯 Tcl 字符串**，且**只能用 `{}`**——结构不对会崩进程 | 崩溃 |
 
 **BOM 入参的警告**（实测）：`DboTclBom_GetBOMJSON $design "{}"` 正常返回 405 B；但传 `{"outputFormat":["Part Reference","Quantity"],"keyProp":[]}` 时 **tclsh 直接 access violation 退出**（-1073741819）。要用非空入参，先照 `DboTclBom_GetBOMOptionsJSON` 返回的 `OutPutFormatProps` 结构拼，并且**放在可丢弃子进程里试**。
+
+## 8. 第三批 DboTclUtils：解释器 / 版本 / 剩下三条（2026-12-16）
+
+| 命令 | 实测结果 |
+| --- | --- |
+| `DboTclUtils_GetTclInterpreter` | 零参，返回 `_xxxx_p_Tcl_Interp` |
+| `DboTclUtils_sSetInterpAndGetPkgVersion $interp` | **返回纯 Tcl 字符串**：`17.4.2019033 (4064022)`（Capture 版本 + build）。**不要**再套 `sGetConstCharPtr`（会报 `No matching function`） |
+| `DboTclUtils_EvalTCLCommand $cmd $out` | arg2 类型是 **`char *&`**；传 Tcl 字符串 / `0` / `CString*` 全是 `TypeError ... argument 2 of type 'char *&'` → **Tcl 侧不可调** |
+| `DboTclUtils_CreateJSONForProperties $props $defProps $objType $appName` | 必须 4 参；arg1 要 `std::map< std::string,int > const &`，而 Tcl 只有 `sGetStringMap`（`map<string,string>`，`sAddToStringMap` 返回 1），传进去报 TypeError → **Tcl 侧不可调** |
+| `DboTclUtils_ConvertDBObjectToSWIGId $interp $obj $CString` | 返回 1，把对象指针串写进 CString（design → `_xxxx_p_DboDesign` 这种）——**不是数字 SWIG id** |
+
+`sSetInterpAndGetPkgVersion` 这条可以直接用来在插件里报 Capture 版本：拿 `GetTclInterpreter` 的返回值当参数即可，无需额外 helper。

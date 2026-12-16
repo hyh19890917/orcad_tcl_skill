@@ -239,6 +239,8 @@ $net  NewNetAliasesIter $st                ;# DGND 0
 
 - **总线**（`AD_DB[0..13]`）：wire→DboNet type 53；`IsBundleObject`=0、`HasBundleConnection`=0；`GetName` 空、`GetNetName` 有值；`GetSchematicNet`→type 73，`GetLocalNetName`=`AD_DB[0..13]_2107786`；`GetBusNets` 返回**裸 `DboPtrArray`（Tcl 无 `DboPtrArray_*` 命令，不可迭代）**；`snet NewNetsIter` 只 1 个成员（同名）。总线只能按 `[..]` 名称区分，成员展不开。
 - **按名/按 ID 查 flat net 不通**：`GetFlatNetfrmName` / `GetFlatNetfrmId` 全 NULL；`GetFlatNetNamefrmId 80` 返回 CString 但读出空串 → 只能 `NewFlatNetsIter` 遍历。
+- **跨页 offpage 验证（LVDS_CLKP1，2026-12-16）**：JSON 索引里 3 页（`FPGA_Top`/`Clock`/`U400_5vfx30tff665A`）与对象级一致；`$net NewPortsIter $st` → `NextPort` 给**层级端口**（只有 U400 页有 1 个 `LVDS_CLKP1`）；`NewPortInstsIter` 同时含普通器件引脚与**层级块引脚**（`FPGA.`，`GetPinNumber` 为空）。
+- **Capture 版本串**：`[DboTclUtils_sSetInterpAndGetPkgVersion [DboTclUtils_GetTclInterpreter]]` → `17.4.2019033 (4064022)`（返回纯 Tcl 字符串）。`EvalTCLCommand` 第 2 参是 `char*&`、`CreateJSONForProperties` 第 1 参是 `map<string,int>`，两者在 Tcl 侧都不可调；`ConvertDBObjectToSWIGId` 写回的是指针串不是数字 id。
 
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
