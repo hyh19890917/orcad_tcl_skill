@@ -226,6 +226,14 @@ set s [$sess SaveDesign $design]   ;# OK=1
 | `$oc GetEffectivePropStringValue [mk "Value"] $out` | `10`（返回 DboState） |
 | root occurrence 的 `GetObjectType` | `66`（`INST_OCCURRENCE`）；`GetParent`→DboBaseObject、`GetOwner`→`DboDesign`（类型 4） |
 
+**导航方法 + PartInst 字段对照（2026-12-17 再追加）**
+
+- `$oc GetSchematic $st` → `DboSchematic*`
+- `$oc GetInstOccurrenceByRef [mk "R701"] 0 $st` / `1 $st`、`GetInstOccurrenceByHierPath [mk "R701"] $st`、`GetInstOccurrenceByName [mk "R701"] $st` → 用位号当名字全部返回 **NULL**（参数应是别的名字/路径，未定）
+- `$oc GetNetOccurrence` / `GetTitleBlockOccurrence` / `GetOffPageOccurrence` 零参 → 全 `No matching function`（overloaded，需要额外参数）
+- **位号差异（PS15 实测）**：首个 child occurrence 的 `GetReference` / `GetPathName` = `R701`，但 `GetRefPathName` = `R751`；其 `$oc GetPartInst $st` 得到 id=649992 的 `DboPartInst`，`GetReference`/`GetReferenceDesignator` = `R751`、`GetPartValue` = `10`。而 `$page NewPartInstsIter` 的第一个 partinst 是另一个（id=650852，R754，Value=470k）。
+  → **不要假设 occurrence 的 Reference 与 PartInst 的 Reference 相同**，要按需选源。
+
 
 
 
