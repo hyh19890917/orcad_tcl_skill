@@ -127,4 +127,23 @@ set s [$sess SaveDesign $design]   ;# OK=1
 
 对应迭代器释放命令：`delete_DboSchematicInstsIter` / `delete_DboSchematicGlobalsIter` / `delete_DboSchematicOffPageConnectorsIter` / `delete_DboSchematicPortsIter` / `delete_DboSchematicChangedPagesIter`。
 
+## 8. 按 id / 名称反查对象（2026-12-17）
+
+| 调用 | 实测（PS15） |
+| --- | --- |
+| `$page GetWire <id:int> $st` | 返回 `DboWire`（649924 → `GetNetName`=N649924）；纯字符串参数 → `No matching function` |
+| `$page GetPartInst <id:int> $st` | 返回 `DboPartInst`（650852，与遍历首件同一个）；`<CString name> $st` 被接受但对 `"R754"` 返回 NULL；纯字符串 → `No matching` |
+| `$sch GetNet <CString name> $st` | 返回 `DboSchematicNet`（`"N649924"`）；纯字符串或 int → `No matching` |
+
+## 9. `DboDesign` 杂项 getter
+
+| 调用 | 实测 |
+| --- | --- |
+| `$d IsFlatDesign $st` | PS15（平面设计）= **1**；HSD_FPGA（层级）= **0**（真实含义：是否为平面设计，不只是"点火"） |
+| `$d GetRootName $out` | `PS15`（CString 出参） |
+| `$d HasBoardNetlistGenerated` | `1` |
+| `$d LimitExceededNets` | `0` |
+| `$d GetModifiedFlatNets` | 返回 `std::map<unsigned long,int>*`（裸指针，Tcl 侧无访问器） |
+
+
 
