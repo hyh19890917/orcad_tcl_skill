@@ -145,5 +145,21 @@ set s [$sess SaveDesign $design]   ;# OK=1
 | `$d LimitExceededNets` | `0` |
 | `$d GetModifiedFlatNets` | 返回 `std::map<unsigned long,int>*`（裸指针，Tcl 侧无访问器） |
 
+## 10. 其余页面 getter / 连接查询（2026-12-17）
+
+| 调用 | 实测（PS15） |
+| --- | --- |
+| `$page GetLastTransactionNumber`（零参） | `0` |
+| `$page GetLabelState 0` / `1` | 都返回 `-1` |
+| `$page GetOffPageConnectorFromID 0` | `NULL` |
+| `$page GetConnectionCount $CPoint $st` | wire 端点处 = **2**（点 + 状态，返回 int） |
+| `$page GetConnection $CPoint` | 返回 `DboConnection*`（点处无状态参） |
+| `$page GetWireAtJunction $CPoint $st` | wire 普通点返回 `NULL`（那里没有 junction）；不崩 |
+| `$page GetPartInstFromSch <CString> $st` | 纯字符串 → `TypeError ... argument 2 of type 'CString const'`；`CString` 可调但 `"R754"` 返回 NULL（参数不是位号） |
+| `$d GetNetOccurrence` | overloaded：无参 / `$st` / `CString` 全 `No matching function` → Tcl 不可调 |
+
+`DboConnection` 的后续用法未展开（拿到指针后可继续 `GetObjectType` 等）。
+
+
 
 
