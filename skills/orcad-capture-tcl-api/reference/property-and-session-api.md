@@ -136,6 +136,25 @@ $cis GetActiveVariant $out                                ;# -> "V1"
 - `CISDesign_GetVariantNames` 的 overloaded 试过 0 参 / `std::vector` / `CSStringArray` 都不匹配；
 - 以上改动只在内存（未 `SaveDesign`）；要落盘还要 `MarkAllLibForSave`/`SaveDesign`（并先备份副本）。
 
+**变体能保存到文件吗？实测：`SaveDesign` 不持久化变体（2026-12-17）**
+
+在 PS15 副本（`var15` / `var15b`）上做完整流程：
+
+```tcl
+DboPartInst_AddVariantProp $pi [mk "Value"] [mk "9999"]
+catch {$pi MarkModified}
+set cis [$design GetCISDesign $st]
+set arr [new_CSStringArray]; CSStringArray_Add $arr [mk "V1"]
+$cis AddVariant $arr
+$cis SetActiveVariant [mk "V1"]       ;# 内存里 GetActiveVariant 返回 V1
+set s [$session SaveDesign $design]   ;# 返回 DboState；[$s OK] == 1（成功）
+```
+
+- 文件确实被写过：201,728 → **202,240 字节**；`[$s OK]` 返回 1；再存一次仍 `ok=1`
+- **但重新打开后**：`CISDesign_GetVariantCount` 回到 **0**、`GetActiveVariant` 为空、`$pi GetVariantProp "Value"` 返回 0、`IsVariantPropMapEmpty` = 1 —— **变体与变体属性都没落进 .DSN**
+- 结论（headless 17.4）：`AddVariant` / `AddVariantProp` 只在内存生效；`SaveDesign` 不会把 CIS 变体写盘。要持久化得另找路径（CIS 数据库上下文的保存，或 Capture GUI 内的变体操作），未验证。
+- 另测：`$cis ApplyActiveVariantPropsToCaptureParts`（**零参**可调，返回 0）之后 `GetEffectivePropStringValue "Value"` 仍是 `470k`——变体属性不会因为 Apply 改写 effective 值。`MarkModified` 返回 DboState 指针（非空）。
+
 ### 3.3 Capture 宿主的选择集命令（只有 GUI 里有）
 
 用 `capAutoLoad` 在 Capture.exe 里 `info commands` 得到的选择相关命令（headless tclsh 里没有）：
