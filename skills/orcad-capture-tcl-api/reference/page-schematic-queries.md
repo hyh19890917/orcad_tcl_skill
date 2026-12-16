@@ -250,6 +250,18 @@ set s [$sess SaveDesign $design]   ;# OK=1
 | `$pi GetContentsLibName $out` / `GetContentsViewName $out` | 空串（返回 DboState） |
 | 标志位（都带 `$st`） | `IsPrimitive`=1、`GetIsPrimitive`=1、`IsNetlistIgnore`=0、`IsPSpiceOnly`=0、`GetPinNamesAreVisible`=0、`GetPinNumbersAreVisible`=0、`GetPowerPinsAreVisible`=0、`GetPinNamesAreRotated`=1 |
 
+## 15. 图形实例几何 getter（PartInst 继承自 DboGraphicInstance，2026-12-17）
+
+| 调用 | 结果 |
+| --- | --- |
+| `$pi GetLocation $st` | `CPoint*`：`sGetCPointX/Y` 得 **980 / 340** |
+| `$pi GetRotation $st` | `0` |
+| `$pi GetMirror $st` | `0` |
+| `$pi GetName $outCString` | `INS650842`（返回 DboState；**传 `$st` 会 `TypeError ... argument 2`**） |
+| `$pi GetBoundingBox`（**无参**） | `CRect*`（传 `$st` → `Wrong # args ... argument 2`）；`DboTclHelper_sGetCRectTopLeft/BottomRight` 返回 `CPoint*`（TL x=975 等） |
+| `$pi GetBBox $st` | 不存在（`Invalid method`） |
+
+
 
 
 
