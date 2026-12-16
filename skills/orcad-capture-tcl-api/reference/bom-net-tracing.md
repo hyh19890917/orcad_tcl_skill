@@ -154,6 +154,36 @@ for {set fn [$fit NextFlatNet $st]} {$fn ne "NULL"} {set fn [$fit NextFlatNet $s
 - `DboDBQuery_sGetFlatNetJSON "a" "b"`（两个 `std::string*`）→ 返回 `{"FLATNET":[{"_xxxx_p_CString":"_yyyy_p_CString"}]}`（值成了指针名，疑参数形态不对，**别用**）。
 - `DboDBQuery_sGetDesign`（`std::string*` 路径）→ headless 返回 `NULL`；`DboDBQuery_sGetCurrentTime` 零参可用。
 
+## 2.5 按信号 / 按 wire：net 侧对象遍历（2026-12-16 实测，HSD_FPGA）
+
+从 wire 拿到 `DboNet` 之后，N 个迭代器都能用（**都要传 `$st`，名字出参用 CString**）：
+
+| 目的 | 调用 | HSD_FPGA 实测 |
+| --- | --- | --- |
+| 本页同网络的全部 wire | `$net NewWiresIter $st` → `NextWire` | DGND 4 条 / 3.3V 2 条 |
+| 相连 wire 图（按 wire 追踪） | `$wire NewConnectedWiresIter $st` → `NextWire` | DGND 那条 wire 连出 4 条，全是 DGND（同一页的连通分量） |
+| 网络上的引脚 | `$net NewPortInstsIter $st` → `NextPortInst` | DGND 2 个：`GetPinNumber`=20/4，`GetOwner`→对象类型 13，读属性 `Reference`=X1；`PinName` 同号（20/4）。总线 net `AD_DB[0..13]` 2 个引脚（类型 17） |
+| 网络上挂的全局符号 | `$net NewGlobalsIter $st` → `NextGlobal` | DGND 1 个（对象类型 37，`GetName`=DGND；**`GetNetName` 方法不存在**——报 `Invalid method`） |
+| 页间连接符（跨页） | `$net NewOffPageConnectorsIter $st $::IterDefs_ALL` → `NextOffPageConnector` | `LVDS_CLKP1` → 1 个同名 offpage；**必须带 `$::IterDefs_ALL` 标志**（官方 `capProcessDRC.tcl:81`、`capDesignUtil.tcl:420`、`capPdfUtil.tcl:418` 都是 `$page NewOffPageConnectorsIter $st $::IterDefs_ALL` 这个形态） |
+| 页级 offpage 列表 | `$page NewOffPageConnectorsIter $st $::IterDefs_ALL` → `NextOffPageConnector` | FPGA_Top 3 个：LVDS_CLKP1、LVDS_CLKN1、PCIE[0..23]；DDR2_Memory 2 个；Clock 3 个；5V_Flyback 4 个（PS15 上 0 个） |
+| SchematicNet 级的 offpage | `$snet NewOffPageConnectorsIter $st`（**只带 status，不带 flags**）→ `NextOffPageConnector` | LVDS_CLKP1 → 1 个；若多传 `$::IterDefs_ALL` 会报 `Wrong # args ... argument 3` |
+| 网络别名 | `$net NewNetAliasesIter $st` → `NextAlias` | DGND / 总线 net 均 0（自定义别名挂别处） |
+
+**总线（bus）net 的实测（`AD_DB[0..13]`，HSD_FPGA Top_Level）**
+
+- `$wire GetNet $st` → DboNet **对象类型 53**；`IsBundleObject`=0、`HasBundleConnection`=0（两者都不是"是总线"的判据）。
+- `GetName` 返回空串；**`GetNetName` 返回 `AD_DB[0..13]`**（总线名也只从 `GetNetName` 取）。
+- `GetSchematicNet` → DboSchematicNet（类型 **73**），`GetName` = `AD_DB[0..13]`，`GetLocalNetName` = **`AD_DB[0..13]_2107786`**（总线有局部后缀）。
+- `$snet GetBusNets` 返回 `_xxx_p_DboPtrArray`——**这是裸指针，Tcl 里没有任何 `DboPtrArray_*` 命令**（`info commands *Array*` 里不存在），不可迭代。
+- `$snet NewNetsIter $st` → `NextNet` 只给出 **1 个**成员（netname 仍是 `AD_DB[0..13]`，type 53）——**总线成员不能靠 NewNetsIter 展开**。
+- 结论：**总线只能按名称字符串（带 `[..]`）区分**，成员展开在 headless 下拿不到；跨页总线追踪只能看 `GetDesignFlatNetNameInJSON` 里的 `SchNetName`（总线 wire 没有 `FlatNetName`）。
+
+**按名称/ID 找 flat net 的 API 都不通**
+
+- `$design GetFlatNetfrmName <CString>` 对 DGND / 5V / 3.3V / AD_DB[0..13] 全返回 `NULL`。
+- `$design GetFlatNetfrmId 80` 返回 `NULL`；`$design GetFlatNetNamefrmId 80` 返回一个 `CString*` 但读出来是空串。
+- 所以找 flat net 只能 `NewFlatNetsIter` 全量遍历（先 `IsFlatDesign $st` 点火）。
+
 ## 3. 配方：跨页网络追踪两条路
 
 **路 A（推荐，稳）— JSON 路由**

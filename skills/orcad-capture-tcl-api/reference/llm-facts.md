@@ -224,6 +224,22 @@ $wire GetNet $st → $net GetNetName $out ; $net GetOwner → DboPage (名字=�
 - `GetDesignFlatNetNameInJSON` 的 3,861 条 wire 里 **752 条没有 `FlatNetName`**（全是总线，如 `AD_DB[0..13]`、`DDR2[0..71]`），只剩 `SchNetName`——按 `FlatNetName` 聚合会漏总线。
 - 样例脚本：`examples/net-page-index.tcl`（修 trailing comma 导出合法 JSON）+ `scripts/flatnet-index.mjs`（建 网络→页 索引）。HSD 实测：435 个 flat net、17 页、3,109 条标量 wire；跨页 top DGND(10 页/735 wire)、1.5V(5/178)、5V(5/91)、3.3V(5/32)。
 
+**2026-12-16 第三批：net 侧对象遍历（按信号/按 wire）**
+
+```tcl
+# 每条都需 $st；出参 CString 读名字
+$wire NewConnectedWiresIter $st            ;# 连通 wire 图：DGND wire → 4 条同网 wire
+$net  NewPortInstsIter $st                 ;# NextPortInst：DGND → X1 的 20/4 脚（GetPinName/GetPinNumber；GetOwner→Reference=X1）
+$net  NewGlobalsIter $st                   ;# NextGlobal：type 37，GetName=DGND；GetNetName 不存在
+$net  NewOffPageConnectorsIter $st $::IterDefs_ALL   ;# ★必须带 flags；LVDS_CLKP1 → 1 个 offpage
+$page NewOffPageConnectorsIter $st $::IterDefs_ALL   ;# FPGA_Top → LVDS_CLKP1/LVDS_CLKN1/PCIE[0..23]
+$snet NewOffPageConnectorsIter $st         ;# ★只带 status，带 flags 报 Wrong # args argument 3
+$net  NewNetAliasesIter $st                ;# DGND 0
+```
+
+- **总线**（`AD_DB[0..13]`）：wire→DboNet type 53；`IsBundleObject`=0、`HasBundleConnection`=0；`GetName` 空、`GetNetName` 有值；`GetSchematicNet`→type 73，`GetLocalNetName`=`AD_DB[0..13]_2107786`；`GetBusNets` 返回**裸 `DboPtrArray`（Tcl 无 `DboPtrArray_*` 命令，不可迭代）**；`snet NewNetsIter` 只 1 个成员（同名）。总线只能按 `[..]` 名称区分，成员展不开。
+- **按名/按 ID 查 flat net 不通**：`GetFlatNetfrmName` / `GetFlatNetfrmId` 全 NULL；`GetFlatNetNamefrmId 80` 返回 CString 但读出空串 → 只能 `NewFlatNetsIter` 遍历。
+
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
 ```tcl
