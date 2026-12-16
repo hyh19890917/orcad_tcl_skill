@@ -116,6 +116,26 @@ DboInstOccurrence_AddVariantProp $occ $nameC $valueC ;# occurrence 同样 (Value
 
 **重要**：`GetEffectivePropStringValue` **不反映**变体值（写入 `Value=9999` 后读 effective 仍是 `470k`）；变体必须用 `GetVariantProp` 读——这正是官方 BOM 脚本的顺序（`IsVariantPropMapEmpty`→`GetVariantProp`→才回退 `GetEffectivePropStringValue`）。
 
+**CISDesign 级：新建 / 激活变体（实测）**
+
+```tcl
+set cis [$design GetCISDesign $st]
+set arr [new_CSStringArray]
+CSStringArray_Add $arr [DboTclHelper_sMakeCString "V1"]   ;# Add 要 CString（传纯字符串 -> No matching function overloaded）
+$cis AddVariant $arr                                      ;# 无返回；之后 GetVariantCount 0 -> 1
+$cis SetActiveVariant [DboTclHelper_sMakeCString "V1"]    ;# 要 CString const&（传数组 -> TypeError）
+set out [DboTclHelper_sMakeCString ""]
+$cis GetActiveVariant $out                                ;# -> "V1"
+```
+
+实测：`CISDesign_AddVariant` 第 2 参是 `CSStringArray const &`（先用 `new_CSStringArray` 建，再 `CSStringArray_Add $arr $cstr` 填名字）；`SetActiveVariant` 第 2 参是 `CString const &`；激活后 `GetActiveVariant $out` 返回变体名 `V1`。`GetActiveBomVariantName` 此时仍为空（与 `GetActiveVariant` 不是同一回事）。
+
+其它细节：
+
+- `CSStringArray_GetCount $arr` 返回的是 `INT_PTR*`（`sGetInt` 读不了：`TypeError ... argument 1 of type 'int &'`）；
+- `CISDesign_GetVariantNames` 的 overloaded 试过 0 参 / `std::vector` / `CSStringArray` 都不匹配；
+- 以上改动只在内存（未 `SaveDesign`）；要落盘还要 `MarkAllLibForSave`/`SaveDesign`（并先备份副本）。
+
 ### 3.3 Capture 宿主的选择集命令（只有 GUI 里有）
 
 用 `capAutoLoad` 在 Capture.exe 里 `info commands` 得到的选择相关命令（headless tclsh 里没有）：
