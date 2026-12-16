@@ -331,7 +331,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`bom-net-tracing.md`](reference/bom-net-tracing.md) | **BOM 与网络追踪**：`DboTclBom_GetBOMOptionsJSON`（52 SelectionProps / 5 OutPutFormatProps）、`GetBOMJSON "{}"`（405 B，31 器件挤成 `!!` 一个桶）、官方 `capGenerateBOM.tcl` 的 variant 属性读取 + `NewChildrenIter` 递归；跨页网络：`GetDesignFlatNetNameInJSON`（9.5 KB / 223 KB，**trailing comma 坏 JSON，正则修**）、`$design IsFlatDesign $st` 点火后 `NewFlatNetsIter`（HSD 458 个）、页/wire/net 三跳（`GetNet`/`GetNetName`/`GetOwner`→页名）、`DboDBQuery` 要 `std::string*` |
 | [`property-and-session-api.md`](reference/property-and-session-api.md) | **属性枚举 + 会话/设计 API**：`NewEffectivePropsIter`→`NextEffectiveProp`（4 出参：CString name/value、DboValueType、int editable，`[$rc OK]==1` 循环，`delete_DboEffectivePropsIter`）；PS15 实测 PartInst 51 属性 / Net 2 / Design 31 / Page 31（含 `X-Coordinate Size=16500` 等页面尺寸、边框、颜色）；`$sess GetActiveDesign`（打开前 NULL）、`NewDesignsIter`→`NextDesign`、`GetDesignDataVersion`=4；§3 含 occurrence 属性 / CISDesign 变体 / Capture 选择集命令 |
 | [`dbo-dbquery.md`](reference/dbo-dbquery.md) | **`DboDBQuery` 全设计查询**：`sGetAllPinsOfDesign` 先预热，之后 `sGetAllFlatNetsOfDesign`/`sGetAllPartsOfDesign` 才有数据（不预热是空数组）；JSON = canonical 路径→值（引脚 `R701.1`、展平网络名、位号）；PS15 97/19/31 条，HSD 2246/458/430 条；`sGetAllPinsOfFlatNet` 等三个 overload 不可调 |
-| [`traps.tsv`](reference/traps.tsv) | **可筛的坑表（89 行 / 9 列 TSV）**：api / area / symptom / cause / fix / evidence / status / official_calls / matched_tokens，含假成功、报错映射、崩溃点、版本差异、明确 unknown 项 |
+| [`traps.tsv`](reference/traps.tsv) | **可筛的坑表（90 行 / 9 列 TSV）**：api / area / symptom / cause / fix / evidence / status / official_calls / matched_tokens，含假成功、报错映射、崩溃点、版本差异、明确 unknown 项 |
 | [`dbo-classes.md`](reference/dbo-classes.md) | 291 个类的成员总表：类 → 方法 → 参数，用来反查"这个东西在哪个类上" |
 | [`dbo-commands-17.4.csv`](reference/dbo-commands-17.4.csv) / [`-16.6.csv`](reference/dbo-commands-16.6.csv) | 类·方法·种类·命令名四列，跨版本 diff 用 |
 | [`iterators.md`](reference/iterators.md) | 127 个迭代器 → `Next*` 方法名 → 对应的 `delete_Dbo*Iter`，含"必须删除"提醒 |
@@ -401,6 +401,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`hier-tree.tcl`](examples/hier-tree.tcl) | headless：`.dsn` → 层级 JSON（occurrence 树 + 分支页/器件数/类型直方图），`--html` 出折叠树 | 验证（平面 32 节点 / 层级 441 节点） |
 | [`page-stream.tcl`](examples/page-stream.tcl) | headless：单页 → JSON（器件/导线折点/端口 + extent），`--html` 出 SVG 线框 | 验证（31 器件 / 158 导线） |
 | [`net-page-index.tcl`](examples/net-page-index.tcl) | headless：`GetDesignFlatNetNameInJSON` → 修复 trailing comma → 写合法 JSON（配 `scripts/flatnet-index.mjs` 用） | 验证（HSD 223,199 字符 / 27 处逗号 / 17 页） |
+| [`net-pin-index.tcl`](examples/net-pin-index.tcl) | headless：每个展平网络 → 全部引脚 `{name,num,path,canon}`（`NewPortOccurrencesIter`；canon 用 `GetCanonicalName 1`，与 DBQuery 的 key 一致） | 验证（HSD 458 net / 2,572 pin / 347 KB JSON；PS15 19 / 103） |
 | [`design-browser.tcl`](examples/design-browser.tcl) | headless：一条命令出自包含 HTML 浏览器（层级树 + 逐页 SVG + 网络配色 + 缩放/拖拽 + 点器件看管脚）；**网络着色用展平名** `w.f`（`GetDesignFlatNetNameInJSON` 建 wire ID→FlatNetName 表，跨页同名网络同色，总线回退本页名） | 验证（3 个真实设计；HSD_FPGA 3,861 wire / 17 页 / 3,729 个 wire ID 映射） |
 | [`safe-edit-prop.tcl`](examples/safe-edit-prop.tcl) | 进程内：批量改属性，前值校验 + 逆序回滚（8.4 兼容） | 逻辑在 headless 桩验 |
 | [`bulk-edit-csv.tcl`](examples/bulk-edit-csv.tcl) | 进程内：CSV 驱动批量改属性，`-commit` 才落盘 | 桩验 |

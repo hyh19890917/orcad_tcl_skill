@@ -231,6 +231,8 @@ HSD_FPGA 实测（DGND 展平网络，**371 个 port occurrence**）：
 - 引脚号与**层级路径**都在 `GetRefPathName` 里（形如 `<OccPath>/<Ref>/<Pin>`），比 `NewPortInstsIter` 的单页结果全得多。
 - `DboFlatNet::NewNetOccurrencesIter` 要 **零参**（传入 `$st` 报 `Wrong # args ... argument 2`）；拿到迭代器后 `NextNetOccurrence $st` 返回 `DboNet`（对象类型 67，DGND 前 6 个都是 67）。
 - 这个接口把"flat net ↔ pin"的交叉索引补全了（配 `DboDBQuery_sGetAllPinsOfDesign` 的 canonical 路径→`Ref.Pin` 一起用）。
+- `$po GetCanonicalName $bVHDL`：`0` 给混合大小写 `@X.Top(sch_1):ins1103781:\20\`；**`1` 给全小写 `@x.top(sch_1):ins1103781:\20\`，与 `DboDBQuery_sGetAllPinsOfDesign` 的 canonical key 完全一致**（同 pin 可交叉索引：`@x.top(sch_1):ins1103781:\20\` ↔ `X1.20`）。`GetPathName` 返回 `X1/20`。
+- 样例脚本：`examples/net-pin-index.tcl <dbo-dll> <dsn> <out.json>` → 每个展平网络列出全部引脚 `{name,num,path,canon}`；HSD 实测 458 net / 2,572 pin（347 KB JSON），PS15 19 net / 103 pin。
 
 ## 3. 配方：跨页网络追踪两条路
 
