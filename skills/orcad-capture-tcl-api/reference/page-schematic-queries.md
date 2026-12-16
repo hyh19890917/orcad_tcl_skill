@@ -207,6 +207,26 @@ set s [$sess SaveDesign $design]   ;# OK=1
 | `$oc GetInstance $st` | `DboBaseObject*`，`GetObjectType`=**13**（`PLACED_INSTANCE`） |
 | `$oc GetReference` / `GetReferenceDesignator` / `GetPathName $out` | 都是 `R701`（前两个来自 §5） |
 
+**`DboInstOccurrence` 其余（2026-12-17 再追加，PS15 首个 child，object type 66 `INST_OCCURRENCE`）**
+
+| 调用 | 结果 |
+| --- | --- |
+| `$oc GetId $st` | `29` |
+| `$oc GetIdPathName $out` | `0/29`（**带 CString 出参**；无参 → `No matching`） |
+| `$oc GetHierPathName $out` | 空串（PS15 平面） |
+| `$oc GetImplementationName $out` | `PS15` |
+| `$oc GetDesignator $out` | 空串 |
+| `$oc GetPartValue $out` | `10` |
+| `$oc GetPathNameNumber $out` | `R701.`（**出参是 CString**；带 `$st` → `No matching`） |
+| `$oc GetInstChildrenCount $st` | `0` |
+| `$oc HasChildren $st` | `1`（**必须带 `$st`**；无参 → `Wrong number of arguments ... self`） |
+| `$oc IsPrimitive $st` / `IsRecursive $st` | `1` / `0` |
+| `$oc GetContents $st` | `NULL` |
+| `$oc GetPartInst $st` | `DboPartInst*` |
+| `$oc GetEffectivePropStringValue [mk "Value"] $out` | `10`（返回 DboState） |
+| root occurrence 的 `GetObjectType` | `66`（`INST_OCCURRENCE`）；`GetParent`→DboBaseObject、`GetOwner`→`DboDesign`（类型 4） |
+
+
 
 
 
