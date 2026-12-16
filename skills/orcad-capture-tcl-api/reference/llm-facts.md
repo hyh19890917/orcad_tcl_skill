@@ -217,6 +217,13 @@ $wire GetNet $st → $net GetNetName $out ; $net GetOwner → DboPage (名字=�
 
 `DboDBQuery_*` 的 `std::string const &` 参数要 `sMakeStdStr` 造的 `std::string*`（纯字符串报 TypeError）；`sGetAllFlatNetsOfDesign $design` 在 headless 返回 `{"NETS":[]}`。
 
+**2026-12-16 追加**
+
+- BOM 入参边界：`{}` / `{ }` / `[]` 正常（404 B）；**任何带 key 的对象都崩**（`{"a":1}`、`{"outputFormat":[]}`、`{"outputFormat":[{"PropName":...}]}`、整份 options 回灌全 0xC0000005）；`DboTclBom_GetBOMJSON1` 永不崩但 11 种输入全返回空串。
+- flat-iter `DboNet` 崩溃最小复现（HSD `DGND` 的 8 个子网，逐方法独立子进程）：`GetName`/`GetObjectType`(67)/`GetOwner`(DboPage，名字=DSN 全路径) 安全；**`GetNetName` 第 1 个就崩**；**`GetSchematicNet` 前 2 个返回 12/37、第 3 个返回野指针后崩**。
+- `GetDesignFlatNetNameInJSON` 的 3,861 条 wire 里 **752 条没有 `FlatNetName`**（全是总线，如 `AD_DB[0..13]`、`DDR2[0..71]`），只剩 `SchNetName`——按 `FlatNetName` 聚合会漏总线。
+- 样例脚本：`examples/net-page-index.tcl`（修 trailing comma 导出合法 JSON）+ `scripts/flatnet-index.mjs`（建 网络→页 索引）。HSD 实测：435 个 flat net、17 页、3,109 条标量 wire；跨页 top DGND(10 页/735 wire)、1.5V(5/178)、5V(5/91)、3.3V(5/32)。
+
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
 ```tcl

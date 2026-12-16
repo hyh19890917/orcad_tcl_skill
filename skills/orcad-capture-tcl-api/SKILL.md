@@ -329,7 +329,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`dbolutils-json.md`](reference/dbolutils-json.md) | **DboTclUtils 的 JSON 助手**：`std::string&` 出参必须 `sMakeStdStr <CString>`；`GetPropertyBlockHierachy` 实测 11.8 KB 属性树（含按值分布 `refCount`）；`sGetDesignPartPropertyJSON`→`{"Pkgs":[]}`；`GetReferencePrefix`/`GetReferenceFromID`（2 参）；容器 helper 全表；§5 另测四条：`sGetTIPartsData`（6 字符串→std::string*）、`sGetSelectedPartPropertyJSON`（arg2=DboDWord）、`sFindSimilarPartBasedOnProp`（arg4=CStringSet）、`GetComponentsAndCountInJSON`（Tcl 不可调）；§6 第二批：vector<string> 参数位、`GetDesignHierarchyInJSON` 单参、`GetDesignFlatNetNameInJSON` 9.5KB 网络 JSON、BOM 非空入参会崩进程 |
 | [`official-usage.tsv`](reference/official-usage.tsv) | **官方使用度（3,941 行 / 6 列）**：每个方法在 564 个官方 tcl 里被用多少次 + 共用类数 + **最多 3 个 `文件:行号` 调用点**；2,217 名中仅 338 被用过、50 个类零使用——判断"官方这条路走不走得通"并可直接跳源码 |
 | [`bom-net-tracing.md`](reference/bom-net-tracing.md) | **BOM 与网络追踪**：`DboTclBom_GetBOMOptionsJSON`（52 SelectionProps / 5 OutPutFormatProps）、`GetBOMJSON "{}"`（405 B，31 器件挤成 `!!` 一个桶）、官方 `capGenerateBOM.tcl` 的 variant 属性读取 + `NewChildrenIter` 递归；跨页网络：`GetDesignFlatNetNameInJSON`（9.5 KB / 223 KB，**trailing comma 坏 JSON，正则修**）、`$design IsFlatDesign $st` 点火后 `NewFlatNetsIter`（HSD 458 个）、页/wire/net 三跳（`GetNet`/`GetNetName`/`GetOwner`→页名）、`DboDBQuery` 要 `std::string*` |
-| [`traps.tsv`](reference/traps.tsv) | **可筛的坑表（47 行 / 9 列 TSV）**：api / area / symptom / cause / fix / evidence / status / official_calls / matched_tokens，含假成功、报错映射、崩溃点、版本差异、明确 unknown 项 |
+| [`traps.tsv`](reference/traps.tsv) | **可筛的坑表（58 行 / 9 列 TSV）**：api / area / symptom / cause / fix / evidence / status / official_calls / matched_tokens，含假成功、报错映射、崩溃点、版本差异、明确 unknown 项 |
 | [`dbo-classes.md`](reference/dbo-classes.md) | 291 个类的成员总表：类 → 方法 → 参数，用来反查"这个东西在哪个类上" |
 | [`dbo-commands-17.4.csv`](reference/dbo-commands-17.4.csv) / [`-16.6.csv`](reference/dbo-commands-16.6.csv) | 类·方法·种类·命令名四列，跨版本 diff 用 |
 | [`iterators.md`](reference/iterators.md) | 127 个迭代器 → `Next*` 方法名 → 对应的 `delete_Dbo*Iter`，含"必须删除"提醒 |
@@ -385,6 +385,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`dump-dbo-signatures.tcl`](scripts/dump-dbo-signatures.tcl) | 重新导出参数签名（零参调用法，含 `Wrong number of arguments` 解析） |
 | [`dump-constants.tcl`](scripts/dump-constants.tcl) | 把宿主预置全局常量（对象类型/值枚举/迭代位）导成 `name=value` |
 | [`probe-calling-form.tcl`](scripts/probe-calling-form.tcl) | 验证调用形态：对象式 vs 全局式、对象命名、类型码 |
+| [`flatnet-index.mjs`](scripts/flatnet-index.mjs) | Node（无依赖）：读取 `GetDesignFlatNetNameInJSON` 输出（自动修 trailing comma），建「展平网络 → 页」索引 JSON；打印跨页 top 网络。HSD 实测 435 net / 17 页 / 3109 wire |
 | [`debug-olb.tcl`](scripts/debug-olb.tcl) | 单库诊断：打开是否成功、Package 迭代器为什么为空 |
 | [`export-host-commands.tcl`](scripts/export-host-commands.tcl) | **在 Capture 里跑**：导出宿主命令面（commands/procs/namespaces/packages/env + 零参 arity 探测），支持 `--probe-place` / `--probe-pdf` / `--probe-bom` / `--deep` / `--no-probe` |
 
@@ -397,6 +398,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`stream-olb.tcl`](examples/stream-olb.tcl) | headless：OLB → JSON（封装/器件/管脚），字段风格对齐官方 streamer | 验证（含 Cadence 自带库） |
 | [`hier-tree.tcl`](examples/hier-tree.tcl) | headless：`.dsn` → 层级 JSON（occurrence 树 + 分支页/器件数/类型直方图），`--html` 出折叠树 | 验证（平面 32 节点 / 层级 441 节点） |
 | [`page-stream.tcl`](examples/page-stream.tcl) | headless：单页 → JSON（器件/导线折点/端口 + extent），`--html` 出 SVG 线框 | 验证（31 器件 / 158 导线） |
+| [`net-page-index.tcl`](examples/net-page-index.tcl) | headless：`GetDesignFlatNetNameInJSON` → 修复 trailing comma → 写合法 JSON（配 `scripts/flatnet-index.mjs` 用） | 验证（HSD 223,199 字符 / 27 处逗号 / 17 页） |
 | [`design-browser.tcl`](examples/design-browser.tcl) | headless：一条命令出自包含 HTML 浏览器（层级树 + 逐页 SVG + 网络配色 + 缩放/拖拽 + 点器件看管脚） | 验证（3 个真实设计） |
 | [`safe-edit-prop.tcl`](examples/safe-edit-prop.tcl) | 进程内：批量改属性，前值校验 + 逆序回滚（8.4 兼容） | 逻辑在 headless 桩验 |
 | [`bulk-edit-csv.tcl`](examples/bulk-edit-csv.tcl) | 进程内：CSV 驱动批量改属性，`-commit` 才落盘 | 桩验 |

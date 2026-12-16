@@ -31,7 +31,23 @@
 ```
 
 - 空选项时所有 31 个器件挤在同一个 key `"!!"` 桶里，`partData` 元素是空对象；`tableHeader.outputFormat`/`keyProp` 都是空数组，**说明输出列由输入 JSON 决定**。
-- **★ 危险：手拼非空入参会让 tclsh 以 `-1073741819`（0xC0000005）直接崩**。实测 `{"outputFormat":["Part Reference","Quantity"],"keyProp":[]}` 崩溃；即便传纯字符串也一样。正确结构要从 `GetBOMOptionsJSON` 的 `OutPutFormatProps` / `SelectionProps` 推（推测每项应是 `{"PropName":"…"}` 之类的对象数组而非字符串数组——**未验证**；务必在一次性子进程里试，别在长会话里试）。
+- **★ 危险：入参只要带 key 就崩**。逐个在独立 tclsh 子进程里实测的边界：
+
+  | 入参 | 结果 |
+  | --- | --- |
+  | `{}` | 正常，返回 404 B 默认 BOM JSON |
+  | `{ }`（带空格） | 正常 |
+  | `[]` | 正常，与 `{}` 同样返回默认输出 |
+  | `{"a":1}` | **崩溃** 0xC0000005 |
+  | `{"outputFormat":[]}` | **崩溃** |
+  | `{"keyProp":[]}` | **崩溃** |
+  | `{"outputFormat":["Part Reference"],"keyProp":[]}` | **崩溃** |
+  | `{"outputFormat":[{"PropName":"Part Reference"}],"keyProp":[]}` | **崩溃** |
+  | `{"outputFormat":[{"PropName":"Part Reference","PropDispName":"Part Reference","PropType":"SCH","PropSource":"CIS"}],"keyProp":[]}` | **崩溃** |
+  | 把 `GetBOMOptionsJSON` 整份回灌（`DesignName`/`SelectionProps`/`OutPutFormatProps`/`Options`） | **崩溃** |
+
+  即：**任何带字段的 JSON 对象都崩**，连 `{"a":1}` 都崩，说明不是"字段名猜错"——更像 headless 下走 BOM 格式化路径时依赖了 GUI/活动上下文，**非空入参只能在 Capture 图形界面内试**。
+- **旁路 `DboTclBom_GetBOMJSON1 $design $json`**：实测 11 种输入（`{}`、`[]`、`{"a":1}`、`{"outputFormat":[]}`、对象/数组/全量 options 等）**全都不崩，但也全返回空 `std::string`**（len=0）。可安全调用，headless 无产出。
 
 ### 1.3 官方自己怎么写 BOM：`capCustomSamples/capGenerateBOM.tcl`（483 行）
 
@@ -118,7 +134,18 @@ for {set fn [$fit NextFlatNet $st]} {$fn ne "NULL"} {set fn [$fit NextFlatNet $s
 - **点火实测**：不调 `IsFlatDesign` 时 `NextFlatNet` 直接返回 `NULL`；调了（不管 `isFlatNetsPresent`）就能迭代。HSD_FPGA 上共 **458 个 flat net**（如 `DDR3.RAS`、`N20606`、`DDR3.ODT0`、`DGND`、`5V`、`3.3V`），PS15 上也正常。
 - `DboFlatNet` 常用方法：`GetName`、`GetId`、`GetIsGlobal`、`GetTopNet`、`NewNetsIter`、`NewWiresIter`、`NewNetOccurrencesIter`、`NewPortOccurrencesIter`。
 - **局部可用**：`DGND` 的 `NewNetsIter` 返回 **8 个 DboNet**（对象类型号 `67`），证明一个 flat net 下多个页级 net。
-- **★ 不稳定**：对这些从 `DboFlatNetNetsIter` 拿到的 `DboNet` 再调 `GetSchematicNet`/`GetNetName` 等，**多次实测在 headless 下触发 0xC0000005 崩溃**（有时第 1 个就崩）。所以跨页聚合**优先用 2.1 的 JSON**；要用迭代器就一次只取名字，别深挖。
+- **★ 崩溃最小复现（2026-12-16，DGND → 8 个 DboNet，逐方法独立子进程）**：
+
+  | 模式 | 每条 DboNet 上做什么 | 结果 |
+  | --- | --- | --- |
+  | A | 只 `NextNet` | 8 个，OK |
+  | B | `GetObjectType` | 8 个都是 `67`，OK |
+  | C | `GetName`（CString 出参） | 8 个全空串，OK |
+  | D | `GetNetName` | **第 1 个就 0xC0000005 崩** |
+  | E | `GetSchematicNet` 再 `GetObjectType` | 前 2 个返回 12 / 37，第 3 个返回野指针 `_fed3fdff00000000_p_DboSchematicNet` → 崩 |
+  | F | `GetOwner` 再 `GetName` | 8 个都返回设计全路径（DSN），OK |
+
+  结论：**踩雷的是 `GetNetName`（这个来源的 DboNet 不支持，崩）和 `GetSchematicNet`（返回垃圾指针）**；`GetName`/`GetObjectType`/`GetOwner` 安全。跨页聚合优先用 2.1 的 JSON；用迭代器只做浅层读（名字/类型/owner）。
 
 ### 2.4 `DboDBQuery`：需要 `std::string` 对象，且 headless 多为空
 
@@ -149,9 +176,17 @@ $page NewWiresIter $st → NextWire → $w GetNet $st → $net NewWiresIter $st
 
 **要点**：`$design IsFlatDesign $st` 是 flat net 迭代器的开关；`GetDesignFlatNetNameInJSON` 返回裸字符串且有 trailing comma；`DboTclBom_GetBOMJSON` 只认 `"{}"`，别手拼输入。
 
+## 3.5 索引脚本（已随 skill 提供）
+
+- `examples/net-page-index.tcl <dbo-dll> <dsn> <out-fixed.json>`：headless 调 `GetDesignFlatNetNameInJSON`，用 `regsub -all` 把 `,]`/`,}` 的逗号去掉，写合法 JSON。实测 HSD：raw 223,199 字符 / trailingCommas=27 / 17 页 / 3,861 wire 条目。
+- `scripts/flatnet-index.mjs <out-fixed.json> [index.json]`：建「展平网络 → 页」索引（`nets.<FlatNetName>.pages[{occ,page,wires,schNets}]`）。实测 HSD：435 个 flat net、17 页、3,109 条带 `FlatNetName` 的 wire；跨页 top：**DGND 10 页 735 wire**、1.5V 5 页 178、5V 5 页 91、3.3V 5 页 32、0.9VREF 5 页 22。
+- **总线坑**：JSON 共 3,861 条 wire 条目，其中 **752 条只有 `SchNetName`、没有 `FlatNetName`**——全是总线（`AD_DB[0..13]`、`DDR2[0..71]`、`DDR3[0..54]` 这类）。按 `FlatNetName` 聚合的索引会跳过它们，总线要另按 `SchNetName` 处理。
+
 ## 4. 未解决
 
-- `DboTclBom_GetBOMJSON` 的**非空输入 JSON 正确结构**（只能从 `GetBOMOptionsJSON` 的 `OutPutFormatProps` 猜；手拼会崩）。
-- `DboFlatNetNetsIter` 出来的 DboNet 上再调方法为什么崩（可能是迭代器生命周期/临时对象；未定位到最小复现）。
+- `DboTclBom_GetBOMJSON` 的**非空输入**：headless 下任何带 key 的 JSON 都崩（连 `{"a":1}` 都崩），只有 `{}` / `{ }` / `[]` 可用；正确结构只能在 Capture GUI 内试。
+- `DboTclBom_GetBOMJSON1`：11 种输入都不崩，但 headless 全返回空 `std::string`（原因未知，可能同上依赖 GUI）。
+- `DboFlatNetNetsIter` 的 DboNet 为什么 `GetNetName` 崩 / `GetSchematicNet` 返回野指针（已缩到这两个方法，根因未明）。
 - `DboDBQuery_sGetAllFlatNetsOfDesign` 为何 `{"NETS":[]}`（是否要 GUI/数据库上下文）。
 - `DboFlatNet_NewWiresIter` / `NewNetOccurrencesIter` 的完整行为未逐一测（避免再触发崩）。
+- 总线（无 `FlatNetName`）的跨页追踪路径未测。
