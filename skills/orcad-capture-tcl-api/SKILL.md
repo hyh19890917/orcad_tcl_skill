@@ -399,7 +399,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`hier-tree.tcl`](examples/hier-tree.tcl) | headless：`.dsn` → 层级 JSON（occurrence 树 + 分支页/器件数/类型直方图），`--html` 出折叠树 | 验证（平面 32 节点 / 层级 441 节点） |
 | [`page-stream.tcl`](examples/page-stream.tcl) | headless：单页 → JSON（器件/导线折点/端口 + extent），`--html` 出 SVG 线框 | 验证（31 器件 / 158 导线） |
 | [`net-page-index.tcl`](examples/net-page-index.tcl) | headless：`GetDesignFlatNetNameInJSON` → 修复 trailing comma → 写合法 JSON（配 `scripts/flatnet-index.mjs` 用） | 验证（HSD 223,199 字符 / 27 处逗号 / 17 页） |
-| [`design-browser.tcl`](examples/design-browser.tcl) | headless：一条命令出自包含 HTML 浏览器（层级树 + 逐页 SVG + 网络配色 + 缩放/拖拽 + 点器件看管脚） | 验证（3 个真实设计） |
+| [`design-browser.tcl`](examples/design-browser.tcl) | headless：一条命令出自包含 HTML 浏览器（层级树 + 逐页 SVG + 网络配色 + 缩放/拖拽 + 点器件看管脚）；**网络着色用展平名** `w.f`（`GetDesignFlatNetNameInJSON` 建 wire ID→FlatNetName 表，跨页同名网络同色，总线回退本页名） | 验证（3 个真实设计；HSD_FPGA 3,861 wire / 17 页 / 3,729 个 wire ID 映射） |
 | [`safe-edit-prop.tcl`](examples/safe-edit-prop.tcl) | 进程内：批量改属性，前值校验 + 逆序回滚（8.4 兼容） | 逻辑在 headless 桩验 |
 | [`bulk-edit-csv.tcl`](examples/bulk-edit-csv.tcl) | 进程内：CSV 驱动批量改属性，`-commit` 才落盘 | 桩验 |
 | [`align-objects.tcl`](examples/align-objects.tcl) | 进程内：对齐/等距分布（包围盒 + `SetLocation`，dry-run 先看计划） | 桩验 |

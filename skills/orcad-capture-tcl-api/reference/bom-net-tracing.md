@@ -48,6 +48,7 @@
 
   即：**任何带字段的 JSON 对象都崩**，连 `{"a":1}` 都崩，说明不是"字段名猜错"——更像 headless 下走 BOM 格式化路径时依赖了 GUI/活动上下文，**非空入参只能在 Capture 图形界面内试**。
 - **旁路 `DboTclBom_GetBOMJSON1 $design $json`**：实测 11 种输入（`{}`、`[]`、`{"a":1}`、`{"outputFormat":[]}`、对象/数组/全量 options 等）**全都不崩，但也全返回空 `std::string`**（len=0）。可安全调用，headless 无产出。
+- **GUI 内也试过了（2026-12-16，`capAutoLoad` 自动加载钩子）**：在 `Capture.exe` 里（自建 `DboTclHelper_sCreateSession` + `$sess GetDesign`）重跑同一调用——`{}` 正常返回 405 B（与 headless 一致），但 `{"outputFormat":[],"keyProp":[]}`、小写 `outputformat/keyprop`、对象数组（带/不带 `PropDispName`/`PropType`/`PropSource`）、两个键都填对象的写法等 **6 种非空结构全在调用瞬间崩**（Capture 进程退出）。所以在这台 17.4.2019033 安装上，**BOM JSON 非空入参无论 headless 还是 GUI 都崩溃**，判定为不可用；需要 BOM 就用 `capGenerateBOM.tcl` 那套 Dbo 遍历。临时 autoload 文件已删除，无残留。
 
 ### 1.3 官方自己怎么写 BOM：`capCustomSamples/capGenerateBOM.tcl`（483 行）
 
@@ -221,6 +222,8 @@ $page NewWiresIter $st → NextWire → $w GetNet $st → $net NewWiresIter $st
 ```
 
 **要点**：`$design IsFlatDesign $st` 是 flat net 迭代器的开关；`GetDesignFlatNetNameInJSON` 返回裸字符串且有 trailing comma；`DboTclBom_GetBOMJSON` 只认 `"{}"`，别手拼输入。
+
+**样例脚本已接入跨页网络名**：`examples/design-browser.tcl` 现在会调用 `GetDesignFlatNetNameInJSON` 建 `wire ID -> FlatNetName` 表（写入每根 wire 的 `f` 字段），HTML 里网络着色/图例/跨页统计都用展平名——同名的跨页网络同色，总线 wire 无 `FlatNetName` 时回退本页网名。用法不变：`tclsh design-browser.tcl <dbo-dll> <design.dsn> <out.html> [--olb ...]`。
 
 ## 3.5 索引脚本（已随 skill 提供）
 

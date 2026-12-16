@@ -7,6 +7,8 @@
 #   * 数据一次性内嵌到 HTML（<script type="application/json">），不依赖本地服务器，双击即用；
 #   * 页渲染用 SVG 线框（导线 polyline、器件方块+位号、端口圆点），够核对结构，不追求像 Capture；
 #   * 树节点与页按"原理图名"关联；点器件显示 位号/值/封装名，若 --olb 里有该封装则列出管脚。
+#   * 网络着色/图例/跨页统计用**展平网络名**（DboTclUtils_GetDesignFlatNetNameInJSON，按 wire ID 查表，写入 w.f），
+#     跨页同名网络同色且 net 面板统计跨页；取不到展平名时回退本页 GetNetName（总线 wire 无 FlatNetName，同样回退）。
 # 只读：不 MarkModified、不 Save。大设计注意产物大小（每页图元都内嵌）。
 
 if {$argc < 3} { puts stderr "usage: tclsh design-browser.tcl <dbo-dll> <dsn> <out.html> ?--olb file?..."; exit 2 }
@@ -72,6 +74,22 @@ set dname [readText $design GetName]
 set rootName [readText $design GetRootName]
 puts "design=$dname root=$rootName"
 
+# ---------------- 1.5) 展平网络名映射（wire ID -> 跨页 FlatNetName）----------------
+# DboTclUtils_GetDesignFlatNetNameInJSON 返回裸 Tcl 字符串且带 trailing comma，先修复再按 wire ID 建表
+set flatById [dict create]
+if {![catch {set flatRaw [DboTclUtils_GetDesignFlatNetNameInJSON $design]} e]} {
+    regsub -all {,(\s*[\]\x7d])} $flatRaw {\1} flatFixed
+    foreach {all id sch net} [regexp -all -inline {\x7b"ID":"([0-9]+)","SchNetName":"([^"]*)","FlatNetName":"([^"]*)"\x7d} $flatFixed] {
+        dict set flatById $id $net
+    }
+    foreach {all id sch} [regexp -all -inline {\x7b"ID":"([0-9]+)","SchNetName":"([^"]*)"\x7d} $flatFixed] {
+        if {![dict exists $flatById $id]} { dict set flatById $id "" }
+    }
+    puts "flat-net map: [dict size $flatById] wire ids (raw [string length $flatRaw] chars)"
+} else {
+    puts stderr "flat-net JSON failed (fallback to local net names): $e"
+}
+
 set pagePairs {}
 set wantFp [dict create]
 set nPage 0
@@ -133,7 +151,12 @@ if {![catch {set vi [$design NewViewsIter $st $::IterDefs_SCHEMATICS]}] && $vi n
                             if {$maxY eq "" || $y > $maxY} { set maxY $y }
                         }
                         if {[llength $pts] < 2} continue
-                        lappend wires "\{\"n\":[jstr [readText $w GetNetName]],\"p\":\[[join $pts ,]\]\}"
+                        set wn [readText $w GetNetName]
+                        set wid ""; catch {set wid [$w GetId $st]}
+                        set fn ""
+                        if {$wid ne "" && [dict exists $flatById $wid]} { set fn [dict get $flatById $wid] }
+                        if {$fn eq ""} { set fn $wn }
+                        lappend wires "\{\"n\":[jstr $wn],\"f\":[jstr $fn],\"i\":$wid,\"p\":\[[join $pts ,]\]\}"
                     }
                     catch {delete_DboPageWiresIter $wi}
                 }
@@ -296,15 +319,16 @@ function netColor(n){
   let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;
   return PAL[h%PAL.length];
 }
+const netKey=w=>w.f||w.n||'';
 function assignNets(wires){
-  netMap={};const cnt={};wires.forEach(w=>{if(w.n)cnt[w.n]=(cnt[w.n]||0)+1});
+  netMap={};const cnt={};wires.forEach(w=>{const k=netKey(w);if(k)cnt[k]=(cnt[k]||0)+1});
   const list=Object.keys(cnt).sort((a,b)=>(cnt[b]-cnt[a])||(a<b?-1:1));
   const n=Math.max(list.length,12);
   list.forEach((nm,i)=>{netMap[nm]='hsl('+Math.round(i*360/n)+',66%,45%)'});
 }
 const netIndex={};
 Object.keys(D.pages).forEach(k=>{
-  const cnt={};D.pages[k].wires.forEach(w=>{if(w.n)cnt[w.n]=(cnt[w.n]||0)+1});
+  const cnt={};D.pages[k].wires.forEach(w=>{const n=netKey(w);if(n)cnt[n]=(cnt[n]||0)+1});
   Object.keys(cnt).forEach(n=>{(netIndex[n]=netIndex[n]||[]).push({k:k,c:cnt[n]})});
 });
 function applyVB(){if(vb)cv.setAttribute('viewBox',vb.x+' '+vb.y+' '+vb.w+' '+vb.h);}
@@ -326,7 +350,7 @@ function showNetPanel(n){
   box.querySelectorAll('span.chip').forEach(s=>{s.onclick=()=>showPage(s.getAttribute('data-k'))});
 }
 function buildLegend(wires){
-  const cnt={};wires.forEach(w=>{if(w.n)cnt[w.n]=(cnt[w.n]||0)+1});
+  const cnt={};wires.forEach(w=>{const k=netKey(w);if(k)cnt[k]=(cnt[k]||0)+1});
   const list=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
   legend.textContent='';
   if(!list.length){legend.textContent='(no net names on this page)';return;}
@@ -349,10 +373,10 @@ function showPage(key){
   assignNets(p.wires);
   p.wires.forEach(w=>{
     const pts=w.p||[];if(pts.length<2)return;
-    const g=el('g',{'data-net':w.n||''});
+    const g=el('g',{'data-net':netKey(w)});
     g.appendChild(el('polyline',{points:pts.map(q=>X(q[0])+','+Y(q[1])).join(' '),class:'w'}));
     g.style.cursor='pointer';
-    g.onclick=ev=>{ev.stopPropagation();selNet=w.n||null;paint();if(selNet)showNetPanel(selNet);
+    g.onclick=ev=>{ev.stopPropagation();selNet=netKey(w)||null;paint();if(selNet)showNetPanel(selNet);
       document.getElementById('st').textContent=selNet?('net='+selNet+' / '+((netIndex[selNet]||[]).length)+' pages'):'highlight cleared';};
     cv.appendChild(g);
   });
