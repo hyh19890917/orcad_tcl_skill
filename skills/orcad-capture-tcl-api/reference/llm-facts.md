@@ -283,6 +283,13 @@ DboDBQuery_sGetAllPartsOfDesign    $design  ;# -> {"PARTS":[{canonical:"RefDes"}
 - 样例：`{"@x.ps15(sch_1):ins649982:a":"R701.1"}`、`{"@x.ps15(sch_1):n650940":"N650940"}`、`{"@x.ps15(sch_1):ins650600@fc_passive.\\cap_v.normal\\(chips)":"C702"}`；canonical 路径全小写、含层级 `\power supply\` 段。
 - 不可调：`sGetAllPinsOfFlatNet` / `sGetAllPinsOfPart` / `sFindFlatNetFromCanonicalName`（overloaded 无签名）；`sGetAlternateNetName` 要 `DboFlatNet*`、`sGetAlternatePartName` 要 `DboInstOccurrence*`、`sGetAlternatePinName` 要 `DboInstOccurrence*`+`DboPortOccurrence*`。
 
+### 4.11 写 API 与 `DboState` 诊断（2026-12-17）
+
+- 很多 `New*`/`Set*` 返回 `DboState`，**不抛 Tcl 异常**；判失败要读：`$s OK`（0）/ `$s Failed`（1）/ `$s Code`（如 1071）/ `$s Severity`（2=Error）+ `$s Message $outCString`（`sMakeCString` 出参）。
+- `DboWire_NewName $w $nameC $CPoint $LOGFONT $rotation $color`（self + 5 参，14 参 LOGFONT 用 `sMakeLOGFONT`）→ DboState；headless 实测失败 **Code=1071、`ERROR(ORDBDLL-1071): There must be a visible source for the net name.`**（原点/线中点都试过，wire 的 GetNetName 不变、aliases=0）→ headless 不能给网络命名；Capture 内用宿主 `PlaceNetAlias`。
+- `DboWire_NewJunction $w $CPoint` → DboState（未验证 OK）。
+- `DboPage_NewWireScalar` / `NewWireBus` / `NewNetScalar` / `DboWire_NewAlias` 等均 overloaded 且官方调用数 0，未展开。
+
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
 ```tcl
