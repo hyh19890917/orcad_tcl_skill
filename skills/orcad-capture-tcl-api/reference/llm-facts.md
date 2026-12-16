@@ -164,6 +164,21 @@ DboTclUtils_sFindSimilarPartBasedOnProp <design> <partInfoJSON CString> <propNam
 DboTclUtils_GetComponentsAndCountInJSON
 # overloaded-C++，Tcl 侧 1..4 参 × {design,session,lib,page,sch,CString,int,CStringSet} 全部枚举
 # 均 "No matching function" —— 17.4 的 Tcl 绑定不可调用
+
+# 2026-12-16 第二批（详见 dbolutils-json.md §6/§7）
+set p [DboTclUtils_GetDesignHierarchyInJSON <design>]               ;# 单参，返回 CString*；PS15 682 B，Name=DesignTree
+set p [DboTclUtils_GetDesignHierarchyInJSONWithoutPages <design>]   ;# 587 B，Name=DesignTreeWithoutPages
+set p [DboTclUtils_GetDesignFlatNetNameInJSON <design>]             ;# 9,539 B：Design.Occ.root.Pages.<P>.Wire[{ID,SchNetName,FlatNetName}]
+set p [DboTclUtils_GetOptionStringCmdVal <CString name> <CString def>] ;# 必须传 CString 对象
+DboTclUtils_sGetActiveDesignComponents <design> <CStringSet> <std::vector<std::string>> <CStringSet> <std::string&>
+DboTclUtils_sGetDesignPartGroupByOccJSON <design> <CStringSet> <std::vector<std::string>> <std::string&>
+DboTclUtils_sGetDesignPartGroupByMatchProp <design> <CStringSet> <CStringSet> <std::vector<std::string>> <std::string&>
+# 以上三条在 PS15/HSD_FPGA 上 Parts=[]（签名确认、内容为空，疑似需 GUI 上下文）
+DboTclUtils_sGetPartRefAllOccOfParts <design> <CStringSet> <CStringSet> <std::string&>
+# ★ 调用直接崩溃 tclsh (0xC0000005)，不要调
+DboTclBom_GetBOMJSON <design> "{}"          ;# OK 405 B；传非空 JSON 如 {"outputFormat":[...]} 会崩进程
+DboTclHelper_sMakeStdVector ; sPushBackToVector $vec "纯字符串" ; sGetVectorSize ; sGetConstCharPtrFromVector $vec i
+# vector 元素必须传纯 Tcl 字符串，传 CString* 会存入指针名
 ```
 
 容器：`sMakeCStringSet` / `sInsertToCStringSet` / `sFindInCStringSet`（对已插入项返回 0，语义不明，别当布尔）/ `sDeleteCStringSet`；`sMakeStdVector` / `sPushBackToVector` / `sGetVectorSize` / `sGetConstCharPtrFromVector` / `sRemoveFromVector`；`sGetStringMap` / `sAddToStringMap` / `sGetStringMapData`。

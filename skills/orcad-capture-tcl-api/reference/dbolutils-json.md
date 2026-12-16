@@ -179,3 +179,100 @@ DboTclUtils_sFindSimilarPartBasedOnProp $design $partInfoJson $propNameJson $pro
 ```
 
 实测：`partInfo` 取 `{}` / `{"PartName":"R"}` / `{"name":"R","value":"0"}` / `[]`，`propName` 取 `[]` / `["Value"]` / `{"Value":1}`，**12 种组合全部返回 `-2`、输出为空**。返回 `-2` 大概率是"找不到/输入不合 schema"；**真正的 `partInfoJSON` 结构未知**（官方 tcl 无调用点，只能从面板 JS 或真机试）。
+
+## 6. 第二批：再解五条（2026-12-16 实测）
+
+环境同上（17.4 x64，PS15 / HSD_FPGA）。
+
+### 6.1 真实类型是 `std::vector<std::string>` 与 `std::set<CString>` 的参数位
+
+先用错误类型逼出来，再跑通：
+
+| 命令 | 实测签名 | 返回 |
+| --- | --- | --- |
+| `sGetDesignPartGroupByOccJSON` | `(DboDesign, CStringSet, **std::vector<std::string>**, std::string&)` | 返回 1，JSON `{"PartsList":{"Parts":[]}}` |
+| `sGetActiveDesignComponents` | `(DboDesign, CStringSet, **std::vector<std::string>**, CStringSet, std::string&)` | 返回 1，JSON `{"Design":"<path>","AllProps":[],"PartsList":{"Parts":[]}}`（109 B） |
+| `sGetDesignPartGroupByMatchProp` | `(DboDesign, CStringSet, CStringSet, **std::vector<std::string>**, std::string&)` | 返回 1，JSON `{"PartsList":{"Parts":[]}}` |
+| `sGetPartRefAllOccOfParts` | `(DboDesign, CStringSet, CStringSet, std::string&)` | 调用**直接崩溃**（见下） |
+
+证据：传 `CString` 当第 3 参报 `argument 3 of type 'std::vector< std::string > const &'`；传 `CString` 当第 2 参报 `argument 2 of type 'std::set< CString > const &'`。
+
+**`std::vector<std::string>` 的构造与用法**（实测）：
+
+```tcl
+set vec [DboTclHelper_sMakeStdVector]
+DboTclHelper_sGetVectorSize $vec                       ;# 初始 0
+DboTclHelper_sPushBackToVector $vec "Value"            ;# 传纯 Tcl 字符串 -> 正确入列
+DboTclHelper_sGetConstCharPtrFromVector $vec 0         ;# -> "Value"
+```
+
+**坑**：`sPushBackToVector $vec [DboTclHelper_sMakeCString "x"]` 会把**指针名**（`_xxxx_p_CString`）当成字符串塞进 vector —— 与 `sGetTIPartsData` 同一类问题：凡是 `std::string`/`char const*` 参数位，都要传纯 Tcl 字符串。
+
+在 PS15 / HSD_FPGA 上，这三条即使把 `Reference`/`Value` 放进 set、vector 也非空，**`Parts` 数组仍是空**（`AllProps` 也是空）——大概率需要 GUI 会话里的组件/选择上下文，或该设计没有 CIS 组件数据。**签名已确认，内容为空**。
+
+### 6.2 `sGetPartRefAllOccOfParts` 会崩进程
+
+```tcl
+DboTclUtils_sGetPartRefAllOccOfParts $design $set1 $set2 $out
+# tclsh 以 -1073741819 (0xC0000005 access violation) 退出
+```
+
+之前传 `(design, set, CString, std)` 报 `argument 3 of type 'std::set< CString > const &'`（说明第 3 参是 set）；换成两个 set 后进程直接崩。**不要调用**，除非在可丢弃的子进程中试。
+
+### 6.3 `GetDesignHierarchyInJSON` / `...WithoutPages`：只吃 1 个参数
+
+```tcl
+set p  [DboTclUtils_GetDesignHierarchyInJSON $design]              ;# 返回 CString*，PS15 上 682 B
+set p2 [DboTclUtils_GetDesignHierarchyInJSONWithoutPages $design]  ;# 587 B
+```
+
+- 传 `$design` 之外的任何组合（`design + std::string` / `design + CString` / `design + set + std`）都报 `No matching function for overloaded`——**重载只有一个可用签名：单参数 design**；
+- JSON 结构（`DesignTree`）样例：
+
+```json
+{"Name":"DesignTree","IsFlatDesign":true,
+ "onRMBMenuClick":{"attrItems":{"rmbselectallchildren_wp":{...}}},
+ "data":[{"name":"X.DSN","nodeType":"rootocc","ref":"0","id":"1",
+          "refRange":{"IsDataMigrated":1,"page":[{"PAGE1":{"global":{"*":[{"start":"700","end":"799"}]}}}]},
+          "refCount":[{"name":"PAGE1","count":{"*":...}}]}]}
+```
+
+`WithoutPages` 版本把 `page`/`refRange` 内容去掉，其余同构。
+
+### 6.4 `GetDesignFlatNetNameInJSON`：9.5 KB 的真实网络 JSON
+
+```tcl
+set p [DboTclUtils_GetDesignFlatNetNameInJSON $design]     ;# 只要 DboDesign*，返回字符串
+```
+
+PS15 上输出 9,539 字节，结构：
+
+```json
+{"Design":{"Occ":{"root":{"Pages":{"PAGE1":{"Wire":[
+   {"ID":"649924","SchNetName":"N649924","FlatNetName":"N649924"},
+   {"ID":"649928","SchNetName":"N649924","FlatNetName":"N649924"}
+ ]}}}}}}
+```
+
+**用途**：把"页内网络名 → 展平网络名"的映射一次拿全，做跨页网络追踪/重名网络合并时直接用，不用自己沿 `DboWire_GetNet` 走。传 CString 路径会报 `argument 1 of type 'DboDesign *'`。
+
+### 6.5 其它两条
+
+| 命令 | 实测 |
+| --- | --- |
+| `GetOptionStringCmdVal` | `(CString name, CString default) -> CString*`；**必须传 `CString` 对象**（传纯字符串报 `argument 1 of type 'CString const &'`）。headless 读 `capPDFDriver` 得到默认值 `"none"`（会话里没该偏好） |
+| `sGetETOEURL` | 第 1 参必须是 **`DboPlacedInst *`**（`DboPartInst` 不行，报 `argument 1 of type 'DboPlacedInst *'`）；`(placedInst, CString pkg, CString partID)` |
+
+## 7. 参数传法的总规律（踩了三次后总结）
+
+| 参数类型 | 正确传法 | 传错的表现 |
+| --- | --- | --- |
+| `CString const &` / `CString *` | `sMakeCString` 造的 `CString*` | 报 `TypeError ... of type 'CString const &'`；**或**在 JSON 输出里变成 `_xxxx_p_CString` |
+| `char const*` / `std::string` | **纯 Tcl 字符串** | 传 `CString*` 会把指针名写进输出（`sGetTIPartsData`、`sPushBackToVector`） |
+| `std::string &`（出参） | `sMakeStdStr [sMakeCString ""]` | 传 `CString*` 报 `argument N of type 'std::string &'` |
+| `std::set<CString> const &` | `sMakeCStringSet` + `sInsertToCStringSet` | TypeError |
+| `std::vector<std::string> const &` | `sMakeStdVector` + `sPushBackToVector`（纯字符串） | TypeError |
+| `DboDWord` | 直接传 Tcl 整数 | TypeError |
+| `std::string`（`GetBOMJSON` 的 `pInputJSON`） | **纯 Tcl 字符串**，且**只能用 `{}`**——结构不对会崩进程 | 崩溃 |
+
+**BOM 入参的警告**（实测）：`DboTclBom_GetBOMJSON $design "{}"` 正常返回 405 B；但传 `{"outputFormat":["Part Reference","Quantity"],"keyProp":[]}` 时 **tclsh 直接 access violation 退出**（-1073741819）。要用非空入参，先照 `DboTclBom_GetBOMOptionsJSON` 返回的 `OutPutFormatProps` 结构拼，并且**放在可丢弃子进程里试**。
