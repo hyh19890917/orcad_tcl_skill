@@ -268,6 +268,19 @@ $sess GetDesignDataVersion     ;# 实测 4
 - **Variant**：对象级 `$obj IsVariantPropMapEmpty`（PS15=1）、`GetVariantProp $name $out`（=0）；CIS 级 `set cis [$design GetCISDesign $st]`→`$cis GetVariantCount`（0）、`$cis GetActiveVariant $out`（空）、`GetActiveBomVariantName $out`（空）；`$design GetOpenCISDesign` headless=NULL；headless 有 122 条 `CISDesign_*`（AddVariant/DeleteVariant/GetVariantNames/…）。
 - **选择集（只 Capture 宿主有）**：`GetSelectedObjects`（需 SchematicView，否则 `RuntimeError Command Requires SchematicView`）、`GetSelectedPMItems`、`SelectAll/SelectObject/SelectObjectById/SelectObjectByOccId/SelectBlock/SelectPMItem/UnSelectAll/UnSelectObject/ZoomSelection/capSetAreaSelect`；没有 `GetSelectedObject`/`GetSelectedPage`/`GetSelectedNet` 这些名字。
 
+### 4.10 `DboDBQuery`（全设计 canonical 路径表，2026-12-16）
+
+```tcl
+DboDBQuery_sGetAllPinsOfDesign     $design  ;# ★ 必须先调它预热
+DboDBQuery_sGetAllFlatNetsOfDesign $design  ;# -> {"NETS":[{canonical:"FlatNetName"}]}
+DboDBQuery_sGetAllPartsOfDesign    $design  ;# -> {"PARTS":[{canonical:"RefDes"}]}
+```
+
+- 都返回 `std::string*`（`sGetConstCharPtr` 读，JSON 合法）；**不先调 Pins，NETS/PARTS 都返回空数组**（连调两次也空）。
+- 规模：PS15 = 97 pins / 19 nets / 31 parts；HSD_FPGA = 2246 / 458 / 430。
+- 样例：`{"@x.ps15(sch_1):ins649982:a":"R701.1"}`、`{"@x.ps15(sch_1):n650940":"N650940"}`、`{"@x.ps15(sch_1):ins650600@fc_passive.\\cap_v.normal\\(chips)":"C702"}`；canonical 路径全小写、含层级 `\power supply\` 段。
+- 不可调：`sGetAllPinsOfFlatNet` / `sGetAllPinsOfPart` / `sFindFlatNetFromCanonicalName`（overloaded 无签名）；`sGetAlternateNetName` 要 `DboFlatNet*`、`sGetAlternatePartName` 要 `DboInstOccurrence*`、`sGetAlternatePinName` 要 `DboInstOccurrence*`+`DboPortOccurrence*`。
+
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
 ```tcl
