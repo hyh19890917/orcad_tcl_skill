@@ -160,6 +160,13 @@ set s [$sess SaveDesign $design]   ;# OK=1
 
 `DboConnection` 的后续用法未展开（拿到指针后可继续 `GetObjectType` 等）。
 
+## 11. DboConnection / 内部名反查 / NetOccurrenceByRef（2026-12-17）
+
+- **`DboConnection` 是裸指针**：`$page GetConnection $cp` 拿到的 `_xxx_p_DboConnection` 直接当命令调用会报 `invalid command name "_..._p_DboConnection"`（`$conn GetObjectType` 同样）→ Tcl 侧拿不到它的方法，仅可用于判存在。
+- **`$page GetPartInst [mk "INS649982"] $st`**：名称重载用的是 **内部 partinst 名（`INS…`）**，不是位号：`INS649982` 返回 DboPartInst；`INS650852`、`R754` 返回 NULL。`GetPartInstFromSch` 对同一名字行为一致。
+- **`$d GetNetOccurrenceByRef [mk "N649924"] "/" 0 $st`**：第 2 参必须 `CString`（纯字符串报 `TypeError ... argument 2 of type 'CString const &'`）；分隔符 "/"、bPhysical 0/1 都可；返回 `DboNetOccurrence`，其 `GetNetName $out` 返回 `N649924`。传 canonical 路径 `@x.ps15(sch_1):n649924` 返回 NULL（不是 path 语法）。
+
+
 
 
 
