@@ -201,6 +201,37 @@ for {set fn [$fit NextFlatNet $st]} {$fn ne "NULL"} {set fn [$fit NextFlatNet $s
 - `NewPortInstsIter` 的集合**同时包含普通器件引脚和层级块引脚**（`FPGA.` 这种 PinNumber 为空）——遍历时不能假设 `GetPinNumber` 非空；
 - JSON 的 `FlatNetName` 聚合（3 页）与对象级 offpage / port 证据**完全吻合**，路 A 可当跨页连通图用。
 
+## 2.7 展平网络 → 引脚（`DboFlatNet::NewPortOccurrencesIter`）：跨页 pin 清单（2026-12-16）
+
+前面 2.5 的 net 迭代只能在单页 `DboNet` 上拿本页引脚；要**一次拿整个展平网络在所有页上的引脚**，用 `DboFlatNet` 的 PortOccurrence 迭代（先 `IsFlatDesign` 点火、`NewFlatNetsIter` 找到目标）：
+
+```tcl
+$design IsFlatDesign $st
+set fit [$design NewFlatNetsIter $st]
+# ... NextFlatNet $st -> GetName 找到 DGND ...
+set it [$dn NewPortOccurrencesIter $st]
+while {[set po [$it NextPortOccurrence $st]] ne "NULL"} {
+    $po GetPinName   $pn       ;# 引脚名
+    $po GetPinNumber $num      ;# 引脚号
+    $po GetRefPathName $rp     ;# 路径式引用，如 X1/20、FPGA_PWM1/U50/PGND1
+}
+```
+
+HSD_FPGA 实测（DGND 展平网络，**371 个 port occurrence**）：
+
+| 序号 | PinName | PinNumber | GetRefPathName |
+| --- | --- | --- | --- |
+| 1 | 20 | 20 | `X1/20` |
+| 2 | 4 | 4 | `X1/4` |
+| 3 | PGND1 | 14 | `FPGA_PWM1/U50/PGND1` |
+| 4 | m | 2 | `FPGA_PWM1/C63/m` |
+| 5 | PGND2 | 15 | `FPGA_PWM1/U50/PGND2` |
+| 6 | PGND1 | 14 | `FPGA_PWM1/U52/PGND1` |
+
+- 引脚号与**层级路径**都在 `GetRefPathName` 里（形如 `<OccPath>/<Ref>/<Pin>`），比 `NewPortInstsIter` 的单页结果全得多。
+- `DboFlatNet::NewNetOccurrencesIter` 要 **零参**（传入 `$st` 报 `Wrong # args ... argument 2`）；拿到迭代器后 `NextNetOccurrence $st` 返回 `DboNet`（对象类型 67，DGND 前 6 个都是 67）。
+- 这个接口把"flat net ↔ pin"的交叉索引补全了（配 `DboDBQuery_sGetAllPinsOfDesign` 的 canonical 路径→`Ref.Pin` 一起用）。
+
 ## 3. 配方：跨页网络追踪两条路
 
 **路 A（推荐，稳）— JSON 路由**

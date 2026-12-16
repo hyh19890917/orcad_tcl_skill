@@ -60,6 +60,7 @@ DboDBQuery_sGetAllPartsOfDesign     $design   ;# -> {"PARTS":[{canonical: "RefDe
 | `sGetCurrentTime` | 零参可用，返回 `_…_p_UINT` |
 | `sGetDesign <std::string*>` | 传 `sMakeStdStr` 也返回 NULL（headless） |
 | `sGetFlatNetJSON <std::string*> <std::string*>` | 返回 `{"FLATNET":[{"_…_p_CString":"_…_p_CString"}]}` —— 值是指针名，参数形态不对，别用 |
+| `sGetObjectsFromJSON <std::string> <std::string> <map>` | 实测签名：第 1 参 `std::string const&`（要用 `sMakeStdStr`）、第 2 参 `std::string`、第 3 参 `std::map<std::string,std::string>&`（用 `sGetStringMap` 造）。传 PINS/NETS/PARTS 的 JSON 进去返回 0 且 map 为空（需特定输入结构，未明） |
 
 ## 5. 用途
 
