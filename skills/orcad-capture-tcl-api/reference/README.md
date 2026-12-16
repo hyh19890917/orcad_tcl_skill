@@ -70,9 +70,11 @@
 | 产物 | 规模 | 用法 |
 | --- | --- | --- |
 | [classes/](classes/README.md) | 293 个文件 / 256 KB | **按类拆分的签名表**：每个 Dbo 类一个文件（`DboLibPart.md` 等），只加载需要的类，不必吞 245 KB 的 signatures.md；[classes/README.md](classes/README.md) 是全类索引（类名 → 方法数 → 文件） |
-| [traps.tsv](traps.tsv) | 30 行 / 7 列 | **坑表**：`api` `area` `symptom` `cause` `fix` `evidence` `status`；可直接按 `area`/`status` 过滤。`status` 取值：`verified`(23) / `unknown`(6) / `unknown-enum`(1) |
+| [traps.tsv](traps.tsv) | 47 行 / 9 列 | **坑表**：`api` `area` `symptom` `cause` `fix` `evidence` `status` `official_calls` `matched_tokens`；可直接按 `area`/`status` 过滤。`status` 取值：`verified` / `verified-by-callsite` / `verified-empty-headless` / `verified-crash` / `partial` / `unknown` / `unusable-in-tcl` |
 | [llm-facts.md](llm-facts.md) | 事实库 | 硬规则、精确签名、假成功清单、报错映射、决策表、未验证清单——先读这个 |
-| [official-usage.tsv](official-usage.tsv) | 3,941 行 / 5 列 | **官方使用度**：`command` `class` `method` `official_calls` `shared_by_classes`。2,217 个方法名里只有 338 个被官方用过、50 个类零使用；`shared=1` 的计数可信，`>1` 说明是泛名、不能归因到单个类 |
+| [official-usage.tsv](official-usage.tsv) | 3,941 行 / 6 列 | **官方使用度**：`command` `class` `method` `official_calls` `shared_by_classes` `call_sites`（最多 3 个 `文件:行号`）。2,217 个方法名里只有 338 个被官方用过、50 个类零使用；`shared=1` 的计数可信，`>1` 说明是泛名、不能归因到单个类 |
+| [dbolutils-json.md](dbolutils-json.md) | 文档 | **DboTclUtils / DboTclBom JSON 助手实测**：参数类型口径（CString vs 纯字符串 vs 容器）、`GetPropertyBlockHierachy` 属性树、`GetDesignFlatNetNameInJSON`（9.5 KB/223 KB）、崩溃警告（`sGetPartRefAllOccOfParts`、非空 BOM 入参） |
+| [bom-net-tracing.md](bom-net-tracing.md) | 文档 | **BOM 与网络追踪**：`DboTclBom_GetBOMOptionsJSON` 结构（52 属性 / 5 输出字段）、`GetBOMJSON "{}"` 输出、官方 `capGenerateBOM.tcl` 写法；跨页网络两条路（`GetDesignFlatNetNameInJSON` 修 trailing comma / 页-wire-net 迭代）、`IsFlatDesign` 点火、`DboDBQuery` 要 `std::string` |
 
 ## 建议阅读路径
 
@@ -80,5 +82,5 @@
 - **写插件（菜单/面板）**：§10 + [host-actions.md](host-actions.md) + [plugin-lifecycle.md](plugin-lifecycle.md) + [host-event-hooks.md](host-event-hooks.md) + [`plugin-skeleton.tcl`](../examples/plugin-skeleton.tcl)
 - **做符号库工具**：[symbol-editor-api.md](symbol-editor-api.md)（改旧）+ [official-symbol-builder.md](official-symbol-builder.md)（新建）
 - **做放置/连线工具**：[host-place-api.md](host-place-api.md) + [`place-from-csv.tcl`](../examples/place-from-csv.tcl)
-- **做 BOM/导出**：[dbo-advanced.md](dbo-advanced.md) §10 + [host-capability-map.md](host-capability-map.md) §3（`CNewBOm`）
+- **做 BOM/导出**：[bom-net-tracing.md](bom-net-tracing.md)（实测 BOM 与网络）+ [dbo-advanced.md](dbo-advanced.md) §10 + [host-capability-map.md](host-capability-map.md) §3（`CNewBOm`）
 - **想自己继续挖**：[probing-api-gaps.md](probing-api-gaps.md) + [`export-host-commands.tcl`](../scripts/export-host-commands.tcl)

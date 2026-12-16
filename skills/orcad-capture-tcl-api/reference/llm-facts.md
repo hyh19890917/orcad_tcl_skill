@@ -185,6 +185,38 @@ DboTclHelper_sMakeStdVector ; sPushBackToVector $vec "纯字符串" ; sGetVector
 
 **`signatures-17.4.csv` 对 `DboTclUtils_*` 的参数名/顺序不可信**（`sGetPartRefAllOccOfParts` 第 2 参实际是 CStringSet），必须逐位探测。
 
+### 4.8 BOM 与网络追踪（实测，详见 `bom-net-tracing.md`）
+
+**BOM**
+
+```tcl
+set p [DboTclBom_GetBOMOptionsJSON $design]   ;# JSON: DesignName / SelectionProps(52) / OutPutFormatProps(5) / Options{}
+# OutPutFormatProps = Part Reference | Quantity | Part_Number | Manufacturer | Description
+set p [DboTclBom_GetBOMJSON $design "{}"]      ;# 405 B；metadata/tableHeader/tableData；31 器件挤成 key "!!" 一个桶
+# ★ 非空入参（如 {"outputFormat":[...],"keyProp":[]}）会 0xC0000005 崩进程，别手拼；先用 "{}" 或照 GetBOMOptionsJSON 结构
+```
+
+- 官方 BOM 写法在 `tclscripts/capCustomSamples/capGenerateBOM.tcl`：`$instOcc GetReference`、`GetPartInst`、`IsVariantPropMapEmpty` → `GetVariantProp`（occ 优先、再到 part inst）→ `GetEffectivePropStringValue`；`$design GetCISNotStuffedString` 判不贴装；属性 `"Part Number"` / `"Prep"`；递归 `GetRootOccurrence` → `NewChildrenIter $st $::IterDefs_INSTS` → `NextOccurrence` → `DboOccurrenceToDboInstOccurrence` → `IsPrimitive`。
+
+**跨页网络**
+
+```tcl
+# 路 A（稳）：返回裸 Tcl 字符串（不是 CString*），但 JSON 有 trailing comma
+set raw [DboTclUtils_GetDesignFlatNetNameInJSON $design]     ;# PS15 9.5KB / HSD 223KB
+# 结构 Design.Occ.<occName>.Pages.<page>.Wire[ {ID,SchNetName,FlatNetName} ]
+# 修复: raw.replace(/,(\s*[}\]])/g,'$1') 后 JSON.parse；HSD 17 页全部可读
+
+# 路 B：设计级 flat net，必须先叫 IsFlatDesign 点火
+$design IsFlatDesign $st                     ;# 不调则 NewFlatNetsIter 的 NextFlatNet 直接 NULL
+set fit [$design NewFlatNetsIter $st]        ;# HSD 458 个 flat net：DDR3.RAS / DGND / 5V / 3.3V ...
+$fn NewNetsIter $st → NextNet                ;# DGND 给 8 个子 net；但对返回的 DboNet 再调 GetSchematicNet/GetNetName 会崩(0xC0000005)
+
+# 路 C：按页/按 wire（稳）
+$wire GetNet $st → $net GetNetName $out ; $net GetOwner → DboPage (名字=页名) ; $net NewWiresIter $st
+```
+
+`DboDBQuery_*` 的 `std::string const &` 参数要 `sMakeStdStr` 造的 `std::string*`（纯字符串报 TypeError）；`sGetAllFlatNetsOfDesign $design` 在 headless 返回 `{"NETS":[]}`。
+
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
 ```tcl
