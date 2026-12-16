@@ -334,7 +334,7 @@ Cadence 自己用这套 API 写了 564 个官方 tcl（`tools\capture\tclscripts
 | [`dbo-edit-api.md`](reference/dbo-edit-api.md) | **编辑探针 + DboState 诊断**：`DboState` 读 `OK/Failed/Code/Severity/Message`；`DboWire_NewName` 参数表确认（self+5 参）但 headless 失败 `ERROR(ORDBDLL-1071): There must be a visible source for the net name.`；`DboWire_NewJunction` 返回 DboState；写 API 需副本 + SaveDesign 回读 |
 | [`geometry-queries.md`](reference/geometry-queries.md) | **按点/按区域查询**：`$page NewWiresAtPointIter $CPoint $st`、`NewWiresInAreaIter $CRect $st`（`sMakeCRect 0 0 3000 3000`）→ `NextWire`；`NewObjectsAtPointIter` / `NewConnectivityObjectsAtPointIter` → `NextObject`（类型 20=WIRE_SCALAR、16=PORT_INSTANCE_SCALAR…）；迭代器 `delete_*` 配对 |
 | [`page-schematic-queries.md`](reference/page-schematic-queries.md) | **页面/原理图查询杂项**：`$page GetWireCount $st`（PS15=158）；`DboSchematicPageNamesIter` 第 2 次 `NextName` 崩（改用 `NewPagesIter`）；`GetLowestPageNumberFromDboNets`；`DboPage_IsValidNetName` 是全局命令且恒返回 1；occurrence 的 Reference/PathName/PartInstName 字段 |
-| [`traps.tsv`](reference/traps.tsv) | **可筛的坑表（109 行 / 9 列 TSV）**：api / area / symptom / cause / fix / evidence / status / official_calls / matched_tokens，含假成功、报错映射、崩溃点、版本差异、明确 unknown 项 |
+| [`traps.tsv`](reference/traps.tsv) | **可筛的坑表（113 行 / 9 列 TSV）**：api / area / symptom / cause / fix / evidence / status / official_calls / matched_tokens，含假成功、报错映射、崩溃点、版本差异、明确 unknown 项 |
 | [`dbo-classes.md`](reference/dbo-classes.md) | 291 个类的成员总表：类 → 方法 → 参数，用来反查"这个东西在哪个类上" |
 | [`dbo-commands-17.4.csv`](reference/dbo-commands-17.4.csv) / [`-16.6.csv`](reference/dbo-commands-16.6.csv) | 类·方法·种类·命令名四列，跨版本 diff 用 |
 | [`iterators.md`](reference/iterators.md) | 127 个迭代器 → `Next*` 方法名 → 对应的 `delete_Dbo*Iter`，含"必须删除"提醒 |
