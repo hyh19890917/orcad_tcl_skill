@@ -290,6 +290,7 @@ DboDBQuery_sGetAllPartsOfDesign    $design  ;# -> {"PARTS":[{canonical:"RefDes"}
 - `DboWire_NewJunction $w $CPoint` → DboState（未验证 OK）。
 - `DboPage_NewWireScalar` / `DboSchematic_NewPage` 等均 overloaded 且官方调用数 0：试过 `(page, CPoint*, CPoint*)`、`(page, CPoint*, CPoint*, DboState)`、`(page, int×4)`、`(page, int×4, DboState)`、`(page)`、`(page, CP, CP, int)` 与 `(sch)`/`(sch, str)`/`(sch, CString)`/`(sch, str, DboState)` 全部 `No matching function` → Tcl 侧无可调用签名；headless 建线/建页用不了，Capture 内走宿主命令或 GUI。
 - **几何点/区域查询（可用，2026-12-17）**：`$page NewWiresAtPointIter $CPoint $st` → `NextWire $st`；`NewWiresInAreaIter $CRect $st`（`sMakeCRect 0 0 3000 3000`）→ `NextWire`；`NewObjectsAtPointIter $CPoint $st` → `NextObject`；`NewConnectivityObjectsAtPointIter` 同。PS15 点 (1010,570) 返回 1 wire + 2 objects（类型 20=`WIRE_SCALAR`、16=`PORT_INSTANCE_SCALAR`）。迭代器 `delete_DboWiresAtPointIter` / `delete_DboWiresInAreaIter` / `delete_DboPageObjectsAtPointIter` / `delete_DboConnectivityObjectsAtPointIter`。
+- **页面/原理图查询（2026-12-17）**：`$page GetWireCount $st` → 158；`DboSchematicPageNamesIter` 第 1 次 `NextName $st` 返回纯字符串，**第 2 次调用崩 0xC0000005**（HSD 多页同样）→ 列页名用 `NewPagesIter → NextPage → GetName`；`$sch GetLowestPageNumberFromDboNets $snet` → 0（PS15）；`DboPage_IsValidNetName` 是全局命令（无 self；要 CString&），对 ""、"A B"、"5V" 全返回 1（不能当校验）；occurrence：`GetReference`/`GetPathName`=R701、`GetPartInstNameForCanonicalPath`=INS649982、`GetReferenceDesignator`=R701。
 
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 
