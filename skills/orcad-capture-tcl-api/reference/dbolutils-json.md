@@ -109,3 +109,73 @@ DboTclUtils_sGetPartRefAllOccOfParts <design> <CStringSet> <CString propToRead> 
 2. `std::string&` 出参必须 `sMakeStdStr <CString>`，零参调用会失败；
 3. 出参 JSON 直接是字符串，**可以用 `orjson_parse` 接手**继续加工（宿主里 `orjson_*` 可用）；
 4. `GetPropertyBlockHierachy` 是现成的"属性值分布树"，做批量改属性/按值分组工具时优先用它，别自己算。
+
+## 5. 另外四条 `DboTclUtils_*`（2026-12 实测，含参数类型与重载情况）
+
+测试环境：17.4 x64 + `orDb_Dll_Tcl64.dll`，设计 PS15（21 页 31 器件）与 HSD_FPGA，headless。逐条记录"官方 CSV 怎么写 → 实测真实类型"。
+
+### 5.1 `sGetSelectedPartPropertyJSON` —— 参数表解出，但 headless 输出为空
+
+CSV：`pDesign,pOccID,pPropToIgnoreSet,prStrJSONProp`
+
+| 位置 | CSV 名 | 实测类型 | 证据 |
+| --- | --- | --- | --- |
+| 1 | pDesign | `DboDesign` | — |
+| 2 | pOccID | **`DboDWord`** | 传 CString 报 `TypeError ... argument 2 of type 'DboDWord'`；**直接传 Tcl 整数**（如 `650852`）即可，不需要 helper |
+| 3 | pPropToIgnoreSet | `std::set<CString>&` | 同族函数 `sGetDesignPartPropertyJSON` 的同类报错 |
+| 4 | prStrJSONProp | **`std::string&`** | 传 CString 报 `argument 4 of type 'std::string &'` |
+
+```tcl
+set out [DboTclHelper_sMakeStdStr [DboTclHelper_sMakeCString ""]]
+DboTclUtils_sGetSelectedPartPropertyJSON $design $occId $ignoreSet $out
+```
+
+headless 行为：对 **12 个 occurrence id**（根 `0`、`29`、`124`、`8`、`44`…）逐个调用，**全部返回 `1`、输出 std::string 保持为空**；ignoreSet 空/含 `Value` 元素也相同。结论：参数表确认，返回值 1 表示"调用成功"，但 headless 没有 GUI 选中上下文 → 无数据。**要在 Capture 里带选中器件调才可能有内容。**
+
+### 5.2 `GetComponentsAndCountInJSON` —— 17.4 的 Tcl 绑定不可调用
+
+CSV：`params=[]`、`note=overloaded-C++`。实测：
+
+- 零参：`No matching function for overloaded 'DboTclUtils_GetComponentsAndCountInJSON'`
+- 穷举 340 组 `design` 打头 + 1..4 个 `{CStringSet, CString, std::string, int}` 组合：**0 命中**
+- 再穷举 84 组不带 design 的 `{CStringSet, CString, std::string, int}`（1..3 参）：**0 命中**
+- 首参换成 `DboSession` / `DboLib` / `DboPage` / `DboSchematic` / CString / int / CStringSet + 第二参 std::string/CString：全是 `No matching function`
+
+结论：**C++ 重载在 Tcl 侧没有可用签名**，17.4 下无法调用（不是参数没猜对，是所有候选类型都被拒）。写工具时不要依赖它，用 `DboTclUtils_GetPropertyBlockHierachy` 或 `DboSchematic_NewInstsIter` 自己数。
+
+### 5.3 `sGetTIPartsData` —— 6 个纯字符串参数，返回 `std::string*`
+
+CSV：`pDesign,pTIVersion,pModelLibVersion,pOSVersion,pForumURL,pPartsURL`
+
+```tcl
+set p [DboTclUtils_sGetTIPartsData $design "17.4" "" "" "" ""]   ;# 返回 std::string*
+set json [DboTclHelper_sGetConstCharPtr $p]
+```
+
+实测输出（95 字节）：
+
+```json
+{"TI_Installed_Version":"17.4","Model_Lib_Version":"","OS_Version":"","ForumURL":"","Parts":[]}
+```
+
+- **返回值直接是 `std::string*`**，没有出参；多传一个第 7 参（std::string）会报 `Wrong # args ... argument 7`；
+- **6 个参数要传纯 Tcl 字符串**：若传 `sMakeCString` 造的 `CString*`，输出里会变成指针名（`"_e0c6..._p_CString"`，199 字节）——这是少见的"coerce 不生效"的坑；
+- `Parts` 数组在 PS15 上是空的（该设计没有 TI 料号数据）。
+
+### 5.4 `sFindSimilarPartBasedOnProp` —— arg4 是集合不是串，测试输入返回 -2
+
+CSV：`pDesign,pstrPartInfoJSON,pstrPropNameJSON,pPropToRead,prStrJSONProp`
+
+| 位置 | 实测类型 | 证据 |
+| --- | --- | --- |
+| 1 | DboDesign | — |
+| 2 | `CString`（partInfo JSON） | 传 CString 可进到下一参 |
+| 3 | `CString`（propName JSON） | — |
+| 4 | **`std::set<CString> const&`**（不是 CSV 写的 pPropToRead） | 传 CString 报 `argument 4 of type 'std::set< CString > const &'` |
+| 5 | `std::string&` | 传 CString 报 `argument 5 of type 'std::string &'` |
+
+```tcl
+DboTclUtils_sFindSimilarPartBasedOnProp $design $partInfoJson $propNameJson $propSet $out
+```
+
+实测：`partInfo` 取 `{}` / `{"PartName":"R"}` / `{"name":"R","value":"0"}` / `[]`，`propName` 取 `[]` / `["Value"]` / `{"Value":1}`，**12 种组合全部返回 `-2`、输出为空**。返回 `-2` 大概率是"找不到/输入不合 schema"；**真正的 `partInfoJSON` 结构未知**（官方 tcl 无调用点，只能从面板 JS 或真机试）。

@@ -149,6 +149,21 @@ set p [DboTclUtils_GetPropertyBlockHierachy <design> <CString prop>];# -> 11.8KB
 set pfx [DboTclUtils_GetReferencePrefix <CString ref>]               ;# R101 -> "R"
 set ref [DboTclUtils_GetReferenceFromID <design> <CString id>]       ;# 只 2 参，第 3 参报 Wrong # args
 DboTclHelper_sGetConstCharPtr $out                                   ;# 读 std::string 正文（空串返回指针串）
+
+# 以下四条 2026-12 实测（详见 dbolutils-json.md §5）
+DboTclUtils_sGetTIPartsData <design> <tiVer> <modelVer> <osVer> <forumURL> <partsURL>
+# 6 个参数都传**纯 Tcl 字符串**（传 CString* 会把指针名写进 JSON）；返回 std::string*
+# -> {"TI_Installed_Version":"17.4","Model_Lib_Version":"","OS_Version":"","ForumURL":"","Parts":[]}
+
+DboTclUtils_sGetSelectedPartPropertyJSON <design> <DboDWord occID> <CStringSet> <std::string&>
+# arg2 是 **DboDWord（直接传整数）**；headless 下对所有 occ id 都返回 1、输出为空（依赖 GUI 选中态）
+
+DboTclUtils_sFindSimilarPartBasedOnProp <design> <partInfoJSON CString> <propNameJSON CString> <CStringSet> <std::string&>
+# arg4 是 CStringSet 不是 CString；传 {} / [] / 简单 JSON 均返回 -2（输入 schema 未知）
+
+DboTclUtils_GetComponentsAndCountInJSON
+# overloaded-C++，Tcl 侧 1..4 参 × {design,session,lib,page,sch,CString,int,CStringSet} 全部枚举
+# 均 "No matching function" —— 17.4 的 Tcl 绑定不可调用
 ```
 
 容器：`sMakeCStringSet` / `sInsertToCStringSet` / `sFindInCStringSet`（对已插入项返回 0，语义不明，别当布尔）/ `sDeleteCStringSet`；`sMakeStdVector` / `sPushBackToVector` / `sGetVectorSize` / `sGetConstCharPtrFromVector` / `sRemoveFromVector`；`sGetStringMap` / `sAddToStringMap` / `sGetStringMapData`。
