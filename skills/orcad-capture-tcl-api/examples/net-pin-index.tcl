@@ -9,7 +9,8 @@
 #       GetPinName / GetPinNumber / GetRefPathName / GetCanonicalName 1（小写 canonical，与 DboDBQuery 的路径一致）
 # 输出 JSON：
 #   {"design": "...", "netCount": N, "pinCount": M,
-#    "nets": {"DGND": [{"name":"20","num":"20","path":"X1/20","canon":"@x.top(sch_1):ins1103781:\\20\\"}, ...]}}
+#    "nets": {"DGND": [{"ref":"X1","name":"20","num":"20","path":"X1/20","canon":"@x.top(sch_1):ins1103781:\\20\\"}, ...]}}
+#   ref 取自 path 的倒数第二段（X1/20 -> X1；FPGA_PWM1/U50/PGND1 -> U50）。
 # 只读：不 MarkModified、不 Save。
 
 if {$argc < 3} { puts stderr "usage: tclsh net-pin-index.tcl <dbo-dll> <dsn> <out.json>"; exit 2 }
@@ -72,7 +73,10 @@ while {1} {
             set rpc [mkc ""]; catch {$po GetRefPathName $rpc}; set rpath [rd $rpc]; catch {DboTclHelper_sDeleteCString $rpc}
             set canon ""
             catch {set cp [$po GetCanonicalName 1]; set canon [rd $cp]; catch {DboTclHelper_sDeleteCString $cp}}
-            lappend pins "\{\"name\":[js $pname],\"num\":[js $pnum],\"path\":[js $rpath],\"canon\":[js $canon]\}"
+            # ref = path 的倒数第二段（X1/20 -> X1；FPGA_PWM1/U50/PGND1 -> U50）
+            set segs [split $rpath "/"]; set ref ""
+            if {[llength $segs] >= 2} { set ref [lindex $segs end-1] }
+            lappend pins "\{\"ref\":[js $ref],\"name\":[js $pname],\"num\":[js $pnum],\"path\":[js $rpath],\"canon\":[js $canon]\}"
         }
         catch {delete_DboFlatNetPortOccurrencesIter $pi}
     }

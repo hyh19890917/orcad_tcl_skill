@@ -104,6 +104,18 @@ $cis GetDesign                       ;# 反查回 DboDesign
 
 headless 里 `CISDesign_*` 命令共 **122** 条，变体相关：`GetActiveVariant` / `SetActiveVariant` / `GetVariantNames` / `GetVariantCount` / `AddVariant` / `DeleteVariant` / `RenameVariant` / `GetActiveBomVariantName` / `SetActiveBomVariantName` / `ApplyActiveVariantPropsToCaptureParts` / `NGetActiveVariants` / `NSetActiveVariants` / `GetBOMVariantContainer` / `GetSelectedVariant` / `SetSelectedVariant`。PS15 没有变体（count=0），所以这些都是空值返回。
 
+**写变体属性（实测，headless，内存中、未保存）**：
+
+```tcl
+DboPartInst_AddVariantProp $pi $nameC $valueC        ;# 无返回；之后 IsVariantPropMapEmpty 1 -> 0
+$pi GetVariantProp $nameC $outCString                ;# 返回 1，出参=写入值
+$pi GetNextNewVariantProp $nmC $vlC $bNewFoundInt    ;# 3 出参；返回 1。样例 Part_Number / XYZ-999 / bNewFound=1
+$pi ClearVariantMap                                  ;# 清空后 IsVariantPropMapEmpty=1
+DboInstOccurrence_AddVariantProp $occ $nameC $valueC ;# occurrence 同样 (Value=777 -> GetVariantProp 返回 1)
+```
+
+**重要**：`GetEffectivePropStringValue` **不反映**变体值（写入 `Value=9999` 后读 effective 仍是 `470k`）；变体必须用 `GetVariantProp` 读——这正是官方 BOM 脚本的顺序（`IsVariantPropMapEmpty`→`GetVariantProp`→才回退 `GetEffectivePropStringValue`）。
+
 ### 3.3 Capture 宿主的选择集命令（只有 GUI 里有）
 
 用 `capAutoLoad` 在 Capture.exe 里 `info commands` 得到的选择相关命令（headless tclsh 里没有）：
