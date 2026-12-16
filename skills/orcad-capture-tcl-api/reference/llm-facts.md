@@ -264,6 +264,9 @@ $sess GetDesignDataVersion     ;# 实测 4
 ```
 
 - PS15 上属性数：PartInst **51**（PCB Footprint/Part_Number/Description/Reference/Name…）、Net **2**（Net Name、ID）、Design **31**（Name/Root View/Default * Font…）、Page **31**（Name、Page Number、Size、**X/Y-Coordinate Size=16500/11700**、border、Color…）。官方同款写法在 `capCommServerMethods.tcl::GetEffectiveProps`。
+- **Occurrence 级**：`$instOcc NewEffectivePropsIter $st`（同 4 出参；`delete_DboInstOccurrenceEffectivePropsIter`）→ PS15 上 40~46 个属性（`REUSE_ID`、`Name`、`ID`、`Reference`、`Designator`、`Part Reference`、`Value`、`Primitive`…）；比 PartInst 的 51 个少库属性。`$instOcc GetReference $out` 直接取位号。
+- **Variant**：对象级 `$obj IsVariantPropMapEmpty`（PS15=1）、`GetVariantProp $name $out`（=0）；CIS 级 `set cis [$design GetCISDesign $st]`→`$cis GetVariantCount`（0）、`$cis GetActiveVariant $out`（空）、`GetActiveBomVariantName $out`（空）；`$design GetOpenCISDesign` headless=NULL；headless 有 122 条 `CISDesign_*`（AddVariant/DeleteVariant/GetVariantNames/…）。
+- **选择集（只 Capture 宿主有）**：`GetSelectedObjects`（需 SchematicView，否则 `RuntimeError Command Requires SchematicView`）、`GetSelectedPMItems`、`SelectAll/SelectObject/SelectObjectById/SelectObjectByOccId/SelectBlock/SelectPMItem/UnSelectAll/UnSelectObject/ZoomSelection/capSetAreaSelect`；没有 `GetSelectedObject`/`GetSelectedPage`/`GetSelectedNet` 这些名字。
 
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 

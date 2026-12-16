@@ -59,7 +59,68 @@ $sess GetDesignDataVersion     ;# 实测返回 4（PS15；猜测是数据版本�
 
 (相关但已在上文/他处记录：`DboSession_GetDesign` / `GetOpenDesign` / `GetOpenLib` / `RemoveDesign` / `MarkAllLibForSave` / `SaveDesign` / `SaveLib`。)
 
-## 3. 实测记录（2026-12-16）
+## 3. Occurrence 级属性 / CISDesign / 选择集（2026-12-16 追加）
+
+### 3.1 `DboInstOccurrence` 的属性枚举
+
+和 PartInst 同一套调用，但迭代器类型不同（用 `delete_DboInstOccurrenceEffectivePropsIter` 释放）：
+
+```tcl
+set it [$instOcc NewEffectivePropsIter $st]
+# ... NextEffectiveProp $nm $vl $ty $ed 同 §1 ...
+delete_DboInstOccurrenceEffectivePropsIter $it
+```
+
+PS15 实测（同一器件 occurrence vs partinst）：
+
+| 对象 | 属性数 | 样例 |
+| --- | --- | --- |
+| `DboInstOccurrence`（R701） | **45** | `REUSE_ID=8`、`Name=INS649982`、`ID=29`、`Reference=R701`、`Designator=`、`Part Reference=R701`、`Value=10`、`Primitive=DEFAULT`；其余 occurrence：C710=46、M700=40、R700=45、M701=40 |
+| `DboPartInst`（同一器件） | **51** | 见 §1（多出 `PCB Footprint` / `Part_Number` / `Description` 等器件库属性） |
+
+**结论**：occurrence 属性 = 器件实例级覆盖 + 少量工程属性；要拿完整器件属性用 **PartInst**，要拿"这一处 occurrence 的取值"（variant 覆盖/位号/Value 等）用 **InstOccurrence**。`DboInstOccurrence_GetReference $out` 也能直接取位号。
+
+### 3.2 变体（variant）相关的两层 API
+
+**对象级（每个 partinst / instoccurrence / titleblock）：**
+
+```tcl
+$obj IsVariantPropMapEmpty          ;# PS15: 1（无变体属性）
+$obj GetVariantProp $nameC $valueC  ;# 返回 1 找到 / 0 没找到；PS15 上 0、value 空
+# 还有 AddVariantProp / ClearVariantMap / GetNextNewVariantProp（未逐一测）
+```
+
+官方 BOM 用法（`capGenerateBOM.tcl`）：先 `IsVariantPropMapEmpty`，非空再 `GetVariantProp`（occurrence 优先，再 partinst），最后才 `GetEffectivePropStringValue`。
+
+**CISDesign 级（需要 CIS 设计对象）：**
+
+```tcl
+set cis [$design GetCISDesign $st]   ;# 返回 CISDesign*（headless 可用）；$design GetOpenCISDesign 在 headless 返回 NULL
+$cis GetVariantCount                 ;# 零参：PS15 = 0（多传 out 会 Wrong # args argument 2）
+$cis GetActiveVariant $outCString    ;# 返回空串（PS15 无活动变体）
+$cis GetActiveBomVariantName $outCString ;# 返回空串
+$cis GetDesign                       ;# 反查回 DboDesign
+```
+
+headless 里 `CISDesign_*` 命令共 **122** 条，变体相关：`GetActiveVariant` / `SetActiveVariant` / `GetVariantNames` / `GetVariantCount` / `AddVariant` / `DeleteVariant` / `RenameVariant` / `GetActiveBomVariantName` / `SetActiveBomVariantName` / `ApplyActiveVariantPropsToCaptureParts` / `NGetActiveVariants` / `NSetActiveVariants` / `GetBOMVariantContainer` / `GetSelectedVariant` / `SetSelectedVariant`。PS15 没有变体（count=0），所以这些都是空值返回。
+
+### 3.3 Capture 宿主的选择集命令（只有 GUI 里有）
+
+用 `capAutoLoad` 在 Capture.exe 里 `info commands` 得到的选择相关命令（headless tclsh 里没有）：
+
+```
+GetSelectedObjects   GetSelectedPMItems
+SelectAll   SelectObject   SelectObjectById   SelectObjectByOccId   SelectBlock   SelectPMItem
+UnSelectAll   UnSelectObject   ZoomSelection   capSetAreaSelect   capObjectAlignment_ToggleMouseSelect
+CISDesign_GetSelectedVariant / SetSelectedVariant
+CISPartInst_AddOccIdToSelection / IsOccIdInSelection
+```
+
+实测：`GetSelectedObjects` 需有 SchematicView —— 无图纸视图时调用报 `RuntimeError Command Requires SchematicView`；`GetSelectedObject` / `GetSelectedPage` / `GetSelectedNet` 等名字**不存在**（只 `GetSelectedObjects` 一个）。
+
+（capAutoLoad 探针脚本已删除；该机制可用于在 Capture 启动后注入测试脚本，见 [`plugin-lifecycle.md`](plugin-lifecycle.md)。）
+
+## 4. 实测记录（2026-12-16）
 
 - 测试设计：`PS15` 副本（1 页 31 器件）
 - 属性枚举：PartInst 51 / Net 2 / Design 31 / Page 31，全部正常返回，无崩溃
