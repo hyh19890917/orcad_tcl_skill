@@ -288,7 +288,7 @@ DboDBQuery_sGetAllPartsOfDesign    $design  ;# -> {"PARTS":[{canonical:"RefDes"}
 - 很多 `New*`/`Set*` 返回 `DboState`，**不抛 Tcl 异常**；判失败要读：`$s OK`（0）/ `$s Failed`（1）/ `$s Code`（如 1071）/ `$s Severity`（2=Error）+ `$s Message $outCString`（`sMakeCString` 出参）。
 - `DboWire_NewName $w $nameC $CPoint $LOGFONT $rotation $color`（self + 5 参，14 参 LOGFONT 用 `sMakeLOGFONT`）→ DboState；headless 实测失败 **Code=1071、`ERROR(ORDBDLL-1071): There must be a visible source for the net name.`**（原点/线中点都试过，wire 的 GetNetName 不变、aliases=0）→ headless 不能给网络命名；Capture 内用宿主 `PlaceNetAlias`。
 - `DboWire_NewJunction $w $CPoint` → DboState（未验证 OK）。
-- `DboPage_NewWireScalar` / `NewWireBus` / `NewNetScalar` / `DboWire_NewAlias` 等均 overloaded 且官方调用数 0，未展开。
+- `DboPage_NewWireScalar` / `DboSchematic_NewPage` 等均 overloaded 且官方调用数 0：试过 `(page, CPoint*, CPoint*)`、`(page, CPoint*, CPoint*, DboState)`、`(page, int×4)`、`(page, int×4, DboState)`、`(page)`、`(page, CP, CP, int)` 与 `(sch)`/`(sch, str)`/`(sch, CString)`/`(sch, str, DboState)` 全部 `No matching function` → Tcl 侧无可调用签名；headless 建线/建页用不了，Capture 内走宿主命令或 GUI。
 
 ### 4.6 符号编辑器（XML 往返，改已有封装的最短路径）
 

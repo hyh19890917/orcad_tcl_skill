@@ -42,7 +42,16 @@ set s   [$wire NewName [DboTclHelper_sMakeCString "TESTNET"] $cp $lf 0 0] ;# 返
 
 签名：`NewJunction self,location`（CPoint*）。实测 `[$wire NewJunction $cp]` 返回 `DboState*`（不抛异常；未逐项验证 `OK`，也未做保存回读）。配套迭代器：`$wire NewJunctionsIter $st` → `NextJunction`。
 
-## 4. 没探完 / 注意
+## 4. 其余创建 API 的 overload 探测（2026-12-17，全部未命中）
+
+| 方法 | 尝试过的调用形态（`$page`/`$sch` 打头） | 结果 |
+| --- | --- | --- |
+| `DboPage_NewWireScalar` | `(page, CPoint*, CPoint*)`、`(page, CPoint*, CPoint*, DboState)`、`(page, int, int, int, int)`、`(page, int, int, int, int, DboState)`、`(page)`、`(page, CPoint*, CPoint*, int)` | 全部 `No matching function for overloaded 'DboPage_NewWireScalar'` |
+| `DboSchematic_NewPage` | `(sch)`、`(sch, Tcl 字符串)`、`(sch, CString)`、`(sch, str, DboState)` | 全部 `No matching function for overloaded 'DboSchematic_NewPage'` |
+
+结论：这些 C++ overload 在 Tcl 绑定里**没有可调用签名**（与 `DboTclUtils_GetComponentsAndCountInJSON` 同类）。结合官方 tcl 调用数均为 0，headless 下**不要**用这些 API 建线/建页；在 Capture 内用宿主放置命令（见 [`host-place-api.md`](host-place-api.md)）或 GUI。
+
+## 5. 没探完 / 注意
 
 - `DboPage_NewWireScalar` / `DboPage_NewWireBus` / `DboPage_NewNetScalar` / `DboPage_NewAlias` / `DboWire_NewAlias` / `DboPage_NewPlacedInst` 都是 **overloaded**，官方 tcl 调用数为 0；要调需先逐位探测签名（本轮未展开）。
 - 任何写 API 都建议在**设计副本**上试，并 `SaveDesign` 后**重新打开**验证是否真的落盘（参见 [`property-and-session-api.md`](property-and-session-api.md) §3.2 的变体持久化反例）。
