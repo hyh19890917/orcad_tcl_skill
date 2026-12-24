@@ -78,3 +78,31 @@ set s [$w NewJunction $cp]   ;# DboState: OK=1 Failed=0 Code=0 Severity=0 Messag
 | `$w GetPointPosition $cp $st` | 0（该点就是顶点 0） |
 | `$w AreConnectionsAbuttingAtPoint $cp $st` | 0 |
 | `$w GetConnection 0 $st` | `DboConnection*` |
+
+## 6. `DboWire` 谓词 + 样式 setter（2026-12-24，PS15 首条 wire：竖线）
+
+**只读谓词**：
+
+| 调用 | 结果 |
+| --- | --- |
+| `$w IsHorizontal $st` / `IsVertical $st` / `IsNonOrthogonal $st` / `IsZeroLen $st` / `IsGlobal $st` | 0 / **1** / 0 / 0 / 0 |
+| `$w IsBundleObject`（零参） | 0 |
+| `$w IsBoundingBoxDirty`（零参） | 1 |
+| `$w PointOnWire $cp`（端点） | 0 |
+| `$w JunctionOnWire $cp`（端点） | -1 |
+| `$w PointIsJunction $cp $st` | 0 |
+| `$w NewJunctionsIter $st` | `DboWireJunctionsIter` |
+
+**样式 setter（在副本 var15m 上试，before = style 5 / width 3 / color 48）**：
+
+```tcl
+$w SetLineStyle 0      ;# -> DboState
+$w SetLineWidth 10     ;# -> DboState
+$w SetColor 2          ;# -> DboState
+# 同会话回读: style=0 width=10 color=2 （生效）
+# $sess SaveDesign $d -> OK=1
+# 重开后的同一个 wire: style=5 width=3 color=48 （又回到旧值 —— 与 SaveDesign 重开回读失效一致）
+```
+
+→ 线型/线宽/颜色的 setter 在**会话内**确实生效；能否在 GUI 正常保存未验证。
+
