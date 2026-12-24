@@ -10,7 +10,7 @@ set d [$sess CreateDesign [mk "C:/Users/Admin/AppData/Local/Temp/var15k/NEW1.DSN
 ```
 
 - 参数形状实测：`()` / `("str")` / `([mk "str"])` 都 `No matching function`；`([mk name] $st)` 成功。
-- 相对名 `"T1"` 也行：`GetName $out` → `E:\GITEE_WORK_SPACE\IDESIGN\T1`（cwd 路径，大写），`SaveDesign` 会在 cwd 写出一个**没有扩展名**的 `T1`（6144 B，OLE 复合文档 magic `d0 cf 11 e0 a1 b1 1a e1`）→ 建议一律给完整路径。
+- 相对名 `"T1"` 也行：`GetName $out` → `<CWD>\T1`（cwd 路径，大写），`SaveDesign` 会在 cwd 写出一个**没有扩展名**的 `T1`（6144 B，OLE 复合文档 magic `d0 cf 11 e0 a1 b1 1a e1`）→ 建议一律给完整路径。
 - 新建的空设计刚创建时：
   - `$d NewViewsIter $st $::IterDefs_SCHEMATICS` → `DboLibViewsIter`，**views = 0**
   - `$d GetRootOccurrence $st` → `NULL`；`$d GetRootSchematic $st` → `NULL`
