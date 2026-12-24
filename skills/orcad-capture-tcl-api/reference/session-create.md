@@ -54,6 +54,20 @@ $lib2 NewPackagesIter $st -> NextPackage    ;# 重新打开后有 1 个 package:
 
 **库的保存-重开回读是正常的**（对比设计 `SaveDesign` 重开回读看不到改动的坑）：新建库 → NewPackage → SaveLib → RemoveLib → GetLib 能读回 PKG1。
 
+### 3.2 新建库里 NewCell / NewPart / NewPackage 的落盘情况（2026-12-24）
+
+在新建 L3.OLB 上直接调（都成功返回对象，`$st Code=0`）：
+
+| 调用 | 返回 | GetName $out |
+| --- | --- | --- |
+| `$lib NewCell [mk "CELL1"] $st` | `DboCell*`（type **6**） | `CELL1` |
+| `$lib NewPart [mk "PART1"] $st` | `DboLibPart*`（type **24**） | `PART1` |
+| `$lib NewPackage [mk "PKG1"] $st` | `DboPackage*`（type **31**） | `PKG1` |
+
+`MarkAllLibForSave` + `SaveLib` → OK=1；**重开 L3.OLB 后** `NewCellsIter→NextCell`=0、`NewPartsIter→NextPart`=0、`NewPackagesIter→NextPackage`=1。
+
+→ 裸 `NewCell` / `NewPart` 的对象 SaveLib 后**不会出现在重开库里**（package 会）；可能要用 `DboLib_SaveCell` / `DboLib_SavePart` 或把它们挂进 package（未进一步验证）。
+
 ## 4. `DboWire_NewJunction` 验证（之前"未验证 OK"→ 已验证）
 
 ```tcl
