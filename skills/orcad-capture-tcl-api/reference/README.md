@@ -70,7 +70,7 @@
 | 产物 | 规模 | 用法 |
 | --- | --- | --- |
 | [classes/](classes/README.md) | 293 个文件 / 256 KB | **按类拆分的签名表**：每个 Dbo 类一个文件（`DboLibPart.md` 等），只加载需要的类，不必吞 245 KB 的 signatures.md；[classes/README.md](classes/README.md) 是全类索引（类名 → 方法数 → 文件） |
-| [traps.tsv](traps.tsv) | 166 行 / 9 列 | **坑表**：`api` `area` `symptom` `cause` `fix` `evidence` `status` `official_calls` `matched_tokens`；可直接按 `area`/`status` 过滤。`status` 取值：`verified` / `verified-by-callsite` / `verified-empty-headless` / `verified-crash` / `partial` / `unknown` / `unusable-in-tcl` |
+| [traps.tsv](traps.tsv) | 169 行 / 9 列 | **坑表**：`api` `area` `symptom` `cause` `fix` `evidence` `status` `official_calls` `matched_tokens`；可直接按 `area`/`status` 过滤。`status` 取值：`verified` / `verified-by-callsite` / `verified-empty-headless` / `verified-crash` / `partial` / `unknown` / `unusable-in-tcl` |
 | [llm-facts.md](llm-facts.md) | 事实库 | 硬规则、精确签名、假成功清单、报错映射、决策表、未验证清单——先读这个 |
 | [official-usage.tsv](official-usage.tsv) | 3,941 行 / 6 列 | **官方使用度**：`command` `class` `method` `official_calls` `shared_by_classes` `call_sites`（最多 3 个 `文件:行号`）。2,217 个方法名里只有 338 个被官方用过、50 个类零使用；`shared=1` 的计数可信，`>1` 说明是泛名、不能归因到单个类 |
 | [dbolutils-json.md](dbolutils-json.md) | 文档 | **DboTclUtils / DboTclBom JSON 助手实测**：参数类型口径（CString vs 纯字符串 vs 容器）、`GetPropertyBlockHierachy` 属性树、`GetDesignFlatNetNameInJSON`（9.5 KB/223 KB）、崩溃警告（`sGetPartRefAllOccOfParts`、非空 BOM 入参） |

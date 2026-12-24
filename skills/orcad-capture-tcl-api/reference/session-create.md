@@ -40,6 +40,20 @@ set s [$sess SaveDesignAs $d [mk "C:/.../SA_OUT2.DSN"]]
 - `$sess MarkAllLibForSave $lib`（`[self,lib]`）→ DboState；`$sess SaveLib $lib` → `DboState OK=1`；磁盘写出 **5120 B 的 L1.OLB** + `L1.OLBlck` 16384 B。
 - 意义：headless 可从零建空库（之后再往库里加 package/symbol，SaveLib 落盘）。
 
+### 3.1 往新建库加 package 并验证持久化（2026-12-24，成功！）
+
+```tcl
+set lib [$sess CreateLib [mk "C:/.../L2.OLB"] $st]
+set pkg [$lib NewPackage [mk "PKG1"] $st]   ;# -> DboPackage (type 31)，GetName=PKG1
+$sess MarkAllLibForSave $lib
+$sess SaveLib $lib                          ;# OK=1 -> L2.OLB 5632 B + L2.OLBlck
+$sess RemoveLib $lib                        ;# OK=1
+set lib2 [$sess GetLib [mk "C:/.../L2.OLB"] $st]
+$lib2 NewPackagesIter $st -> NextPackage    ;# 重新打开后有 1 个 package: PKG1
+```
+
+**库的保存-重开回读是正常的**（对比设计 `SaveDesign` 重开回读看不到改动的坑）：新建库 → NewPackage → SaveLib → RemoveLib → GetLib 能读回 PKG1。
+
 ## 4. `DboWire_NewJunction` 验证（之前"未验证 OK"→ 已验证）
 
 ```tcl

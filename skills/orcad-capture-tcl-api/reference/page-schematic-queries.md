@@ -274,6 +274,22 @@ set s [$sess SaveDesign $design]   ;# OK=1
 
 `DboState.GetExtendedText`（零参）：返回 `CString*`（要 `sGetConstCharPtr` 读），实测（即使 `SaveDesign` 成功 OK=1）文本也是**空串**——错误详情还是看 `$s Message $out` + `Code`/`Severity`。
 
+## 17. `DboDesign` 级 occurrence 反查（2026-12-24，PS15）
+
+| 调用 | 结果 |
+| --- | --- |
+| `$d GetInstOccurrenceByRef [mk "R754"] "/" 0 $st` | 返回 `DboInstOccurrence*`：`GetReference`/`GetPathName`=`R704`、`GetRefPathName`=`R754` |
+| `$d GetInstOccurrenceByRef [mk "R751"] "/" 0 $st` | 返回 `DboInstOccurrence*`：`GetReference`=`R701`、`GetRefPathName`=`R751` |
+| `$d GetInstOccurrenceByRef [mk "R701"] "/" 0 $st` | `NULL` |
+| `$d GetInstOccurrenceByName [mk name] "/" $st`（R754/R701/R751） | 全 `NULL` |
+| `$d GetOccurrence 29 $st` / `0 $st` | `NULL` |
+| `$d GetOffPageOccurrence 0 $st` | `NULL` |
+| `$d GetTitleBlockOccurrence 0 $st` | `NULL` |
+
+**关键**：`GetInstOccurrenceByRef` 的 pathname 匹配的是 **`GetRefPathName`**（不是 `GetReference`/`GetPathName`）——传 `"R754"` 得到的是 `GetReference=R704` 的那个 occurrence；传 `"R751"` 得到 `GetReference=R701`。这也解释了 §13 里 R701/R751 位号不一致现象：**同一 occurrence 的 `GetRefPathName` 与 `GetPartInst` 的 Reference 一致（R751），而 `GetReference`/`GetPathName` 是另一个位号（R701）**。
+（`DboDesign_GetNetOccurrenceByRef` 用平网名，见 §11；`GetInstOccurrenceByRef` 用 RefPathName。）
+
+
 
 
 
