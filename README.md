@@ -14,7 +14,23 @@ Cadence 没有公开的 Capture Tcl API 参考手册（Dbo API 只在安装目�
   再把每条命令零参调用一次，宿主自己会把完整参数表打进错误信息（`Wrong number of arguments :DboLib_GetPackage self name status`），
   于是 **3941 条命令的参数名 + C++ 类型**全拿到了。
 - 覆盖 **对象模型、属性三套语义、迭代器协议、指针编组、宿主命令（菜单/控制条/放置）、`executeTcl` 网页面板桥、headless 的 XML⇄OLB 转换**。
-- 附了 4 个能直接跑的脚本（探针 / 安全写属性 / 批量 OLB 索引 / 插件骨架），全部在 Tcl 8.4 与 8.6 下验证过。
+- 附 **22 个可直接运行的脚本**（`scripts/` 7 个 + `examples/` 15 个），核心探针/示例在 Tcl 8.4 与 8.6 下验证过。
+- [`reference/llm-facts.md`](skills/orcad-capture-tcl-api/reference/llm-facts.md) 是**给模型直接取用的事实库**（硬规则、精确签名、假成功清单、报错映射、决策表、未验证清单）；先读它，需要推导过程再展开对应专题文档。
+- 实测踩坑表 [`reference/traps.tsv`](skills/orcad-capture-tcl-api/reference/traps.tsv)：**172 行 × 9 列**（`api area symptom cause fix evidence status official_calls matched_tokens`），含 `verified`、`verified-crash`、`unusable-in-tcl`、`unknown` 等状态。
+
+## 实测亮点（最新增量）
+
+- **判成功**：写 API 返回 `DboState`，不抛 Tcl 异常 —— 读 `$s OK`（0 失败）/`$s Failed`/`$s Code`/`$s Severity` + `$s Message $outCString`；`$s GetExtendedText` 实测常为空串。
+- **headless 能新建**：`$sess CreateDesign [mk "path/NEW.DSN"] $st` 造空 `DboDesign`（views=0），`$sess SaveDesign $d` 写出 6144B OLE + `.DSNlck`；重名返回 NULL 且 `Code=1035`；⚠ 空设计上调 `IsFlatDesign` 会崩 0xC0000005。
+- **`SaveDesign` 回读警告**：OK=1、文件字节确实写了（可搜到新值），但重新 `GetDesign` 打开读到的还是旧属性/旧页尺寸/旧线样式 —— headless 不能靠重开回读验证；对照：**库的 `SaveLib` + `GetLib` 回读正常**（`NewPackage` 的包重开后仍在，`NewCell`/`NewPart` 裸建的不落盘）。
+- **新建库**：`$sess CreateLib [mk "path/L.OLB"] $st` → `DboLib`（type 5）；`MarkAllLibForSave $lib` + `SaveLib $lib` OK=1 写出 5120B `.OLB` + `.OLBlck`。
+- **`DboWire_NewJunction $w $cp` 已验证**：OK=1，同会话 `$page GetWireAtJunction $cp $st` 由 NULL 变 `DboWire*`。`DboWire` 的 `SetLineStyle/SetLineWidth/SetColor` 会话内生效（SaveDesign 后重开回退）。
+- **BOM**：`DboTclBom_GetBOMJSON $design "{}"` 可用；**非空入参 JSON 一调就 0xC0000005 崩**（headless 与 Capture GUI 均复现）。导出 BOM 走官方 `capGenerateBOM.tcl` 的遍历写法。
+- **页面名迭代器**：`DboSchematicPageNamesIter` 第 1 次 `NextName $st` 返回纯字符串，**第 2 次调用 0xC0000005 崩** —— 列页名请用 `NewPagesIter → NextPage → GetName`。
+- **展平网络追踪**：`GetDesignFlatNetNameInJSON` 返回裸字符串但带 trailing comma（需修）；HSD_FPGA 17 页 3,861 wire / 435 展平网。配 `examples/net-page-index.tcl`、`scripts/flatnet-index.mjs`、`examples/net-pin-index.tcl`、`examples/design-browser.tcl`（按 FlatNetName 着色）。
+- **按坐标查**：`$page NewWiresAtPointIter $CPoint $st`、`NewWiresInAreaIter $CRect $st` → `NextWire`；`NewObjectsAtPointIter`/`NewConnectivityObjectsAtPointIter` → `NextObject`（20=WIRE_SCALAR、16=PORT_INSTANCE_SCALAR…）。
+- **属性/occurrence**：`NewEffectivePropsIter` + 4 出参 `NextEffectiveProp`（判 `[$rc OK]==1`）；`DboDBQuery` 必须先调 `sGetAllPinsOfDesign` 预热，否则 `NETS`/`PARTS` 是空数组；`DboNetOccurrence` 的 `GetCanonicalName 1` 输出全小写 `@x.ps15(sch_1):n649924`，与 DBQuery 的 canonical key 一致。
+- **重载不可调清单**：`DboPage_NewWireScalar`、`DboSchematic_NewPage`、`DboDesign_GetNetOccurrence`、`DboTclUtils_sGetComponentsAndCountInJSON` 等 overloaded 在 Tcl 侧试遍参数都是 `No matching function`（详见 traps `unusable-in-tcl` 行）。
 
 ## 支持版本
 
@@ -105,27 +121,27 @@ orcad_tcl_skill/
    ├─ README.md                   安装/卸载/排错细节
    ├─ install-vscode-skill.ps1    安装器（frontmatter 校验 + junction/copy + 回校）
    ├─ sync-skill-copies.ps1       把 skill 镜像到物理副本并逐文件校验 SHA256
-   └─ orcad-capture-tcl-api/      ← 真正的 skill
-      ├─ SKILL.md                 主文件：路线选择 / 环境自检 / 调用形态 / 对象模型 / 属性 / 迭代器 / 编组 / 版本适配 / 14 条坑
-      ├─ reference/
-      │  ├─ signatures.md         3941 条命令的参数名与 C++ 类型（按类分组）
-      │  ├─ signatures-17.4.csv   同上，机读
-      │  ├─ dbo-classes.md        291 个类的成员总表
-      │  ├─ iterators.md          127 个迭代器 → Next 方法 → delete 命令
-      │  ├─ host-api.md           Capture 宿主命令（菜单/控制条/放置）+ executeTcl 桥
-      │  ├─ marshalling.md        90 个 DboTclHelper_* 与指针所有权规则
-      │  ├─ version-matrix.md     三版本实测对照与 API 增量
-      │  └─ commands-{16.6,17.2,17.4}.txt  全量命令名（diff 用）
-      ├─ scripts/
-      │  ├─ dump-dbo-api.tcl        导出命令面
-      │  ├─ dump-dbo-signatures.tcl 导出参数签名（零参调用法）
-      │  ├─ probe-calling-form.tcl  验证调用形态/对象命名/类型码
-      │  └─ debug-olb.tcl           单库诊断
-      └─ examples/
-         ├─ batch-olb-index.tcl     headless：OLB → TSV（Package/Symbol/Part/Pin）
-         ├─ safe-edit-prop.tcl      批量改属性 + 回读校验 + 逆序回滚（8.4 兼容）
-         ├─ probe-design.tcl        进程内：设计/页/实例/选中体检
-         └─ plugin-skeleton.tcl     进程内：菜单 + 控制条 + executeTcl 白名单脚手架
+   └─ orcad-capture-tcl-api/      ← 真正的 skill（363 个文件）
+      ├─ SKILL.md                 主文件（427 行：路线选择 / 环境自检 / 调用形态 / 对象模型 / 属性 / 迭代器 / 编组 / 保存 / 宿主 / 版本 / 坑 / 文件索引）
+      ├─ reference/               47 个文件：签名表 + 事实库 + 专题实测文档
+      │  ├─ llm-facts.md          ★ 事实库（硬规则 / 精确签名 / 假成功 / 报错映射 / 决策表 / 未验证）
+      │  ├─ traps.tsv             ★ 172 行 × 9 列坑表（可筛 status/area）
+      │  ├─ signatures.md / signatures-17.4.csv / signatures-17.4.tsv  3941 条命令签名
+      │  ├─ dbo-classes.md + classes/  292 个类的分文件签名表（293 个文件）
+      │  ├─ official-usage.tsv    官方 564 个 tcl 的 API 使用度统计（3941 行）
+      │  ├─ iterators.md          127 个迭代器 → Next* → delete_*
+      │  ├─ marshalling.md        90 个 DboTclHelper_* 与指针所有权
+      │  ├─ host-api.md / host-*.md / orjson-usage.md / web-panel-bridge.md  Capture 宿主命令与面板桥
+      │  ├─ bom-net-tracing.md / dbo-dbquery.md / dbolutils-json.md   BOM、展平网络、DBQuery、JSON 工具
+      │  ├─ property-and-session-api.md / dbo-edit-api.md              属性/变体/写 API 与 DboState 诊断
+      │  ├─ geometry-queries.md / page-schematic-queries.md / session-create.md  页面/原理图/几何/会话级新建
+      │  ├─ dbo-advanced.md / dbo-value-and-creation.md / symbol-editor-api.md / official-symbol-builder.md
+      │  ├─ version-matrix.md / coverage.md / probing-api-gaps.md
+      │  └─ commands-{16.6,17.2,17.4}.txt / constants-17.4.txt / ...
+      ├─ scripts/                 7 个导出/探针工具（dump-*、export-host-commands、flatnet-index.mjs 等）
+      └─ examples/                15 个示例（batch-olb-index / build-symbol / stream-olb / safe-edit-prop /
+                                  bulk-edit-csv / design-browser / hier-tree / page-stream / net-page-index /
+                                  net-pin-index / place-from-csv / export-pdf / align-objects / probe-design / plugin-skeleton）
 ```
 
 ## 30 秒上手：headless 导出 OLB 清单
@@ -173,6 +189,8 @@ Cadence、OrCAD 是 Cadence Design Systems 的商标，本项目与其无关。
 - `signatures.*` 只导出了 17.4；16.6 / 17.2 有命令面（`commands-*.txt`）但没有逐条签名。
 - 22.1 及以上版本未实测（本机没有安装），版本差异请以 `version-matrix.md` 的适配清单为起点自行验证。
 - `orPrm::*` 等宿主命令没有官方文档，`host-api.md` 里的参数形态来自真实调用点与实测，跨大版本时请用 `info commands` 做能力检测。
+- headless 下 `SaveDesign` 后重新 `GetDesign` 回读看不到本会话改动（文件字节确实变了）—— 需要确认真落盘请在 Capture GUI 打开或用后续版本验证；库的 `SaveLib`/`GetLib` 回读正常。
+- `DboTclBom_GetBOMJSON` 非空入参会崩（0xC0000005），只用 `"{}"`；具体 BOM 字段输出走官方 `capGenerateBOM.tcl` 的迭代写法。
 
 ## 贡献
 
